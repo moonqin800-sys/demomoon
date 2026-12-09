@@ -1104,6 +1104,10 @@
       overflow: auto;
     }
 
+    .gift-modal {
+      width: 920px;
+    }
+
     .pdf-preview-modal {
       width: 980px;
     }
@@ -1549,236 +1553,6 @@
     .activity-mini-btn.orange { background: #f6a000; }
     .activity-mini-btn.blue { background: #2c7be5; }
 
-    .activity-config-head {
-      padding: 16px;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      border-bottom: 1px solid var(--line-soft);
-      flex-wrap: wrap;
-    }
-
-    .activity-config-title {
-      display: grid;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .activity-config-title h2 {
-      margin: 0;
-      color: var(--text);
-      font-size: 18px;
-      line-height: 1.4;
-    }
-
-    .activity-config-title span {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .activity-config-tabs {
-      display: flex;
-      align-items: center;
-      gap: 0;
-      padding: 0 16px;
-      border-bottom: 1px solid var(--line);
-      overflow-x: auto;
-      background: #fff;
-    }
-
-    .activity-config-tab {
-      min-height: 52px;
-      padding: 0 18px;
-      background: transparent;
-      border-bottom: 3px solid transparent;
-      color: #263244;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-
-    .activity-config-tab.active {
-      color: var(--teal);
-      border-bottom-color: var(--teal);
-    }
-
-    .activity-config-body {
-      padding: 16px;
-    }
-
-    .activity-config-panel {
-      display: none;
-      min-width: 0;
-    }
-
-    .activity-config-panel.active {
-      display: block;
-    }
-
-    .activity-config-form {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .activity-config-form .full {
-      grid-column: 1 / -1;
-    }
-
-    .activity-config-note {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border: 1px solid #d7e8f8;
-      border-radius: 8px;
-      background: #f7fbff;
-      color: #4f6680;
-      font-size: 12px;
-      line-height: 1.6;
-    }
-
-    .rich-editor {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fff;
-    }
-
-    .rich-toolbar {
-      min-height: 36px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 6px;
-      border-bottom: 1px solid var(--line-soft);
-      background: #f7f9fc;
-      flex-wrap: wrap;
-    }
-
-    .rich-toolbar span,
-    .rich-toolbar button {
-      min-width: 24px;
-      height: 24px;
-      display: inline-grid;
-      place-items: center;
-      border: 1px solid #ccd6e4;
-      border-radius: 3px;
-      background: #fff;
-      color: #405167;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .rule-editor {
-      width: 100%;
-      min-height: 220px;
-      border: 0;
-      padding: 12px;
-      resize: vertical;
-      outline: 0;
-      color: var(--text);
-      line-height: 1.7;
-    }
-
-    .activity-config-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 16px;
-      flex-wrap: wrap;
-    }
-
-    .new-user-account-toolbar {
-      grid-template-columns: minmax(170px, 1fr) minmax(150px, .85fr) minmax(150px, .85fr) minmax(130px, .7fr) minmax(130px, .7fr) minmax(140px, .75fr) minmax(140px, .75fr) minmax(140px, .75fr);
-    }
-
-    .new-user-account-actions {
-      display: flex;
-      gap: 8px;
-      padding: 14px 16px 0;
-      flex-wrap: wrap;
-    }
-
-    .new-user-account-table {
-      min-width: 1960px;
-    }
-
-    .new-user-account-table th:nth-child(1),
-    .new-user-account-table td:nth-child(1) { width: 70px; }
-    .new-user-account-table th:nth-child(2),
-    .new-user-account-table td:nth-child(2) { width: 180px; }
-    .new-user-account-table th:nth-child(3),
-    .new-user-account-table td:nth-child(3) { width: 190px; }
-    .new-user-account-table th:nth-child(4),
-    .new-user-account-table td:nth-child(4) { width: 105px; }
-    .new-user-account-table th:nth-child(5),
-    .new-user-account-table td:nth-child(5) { width: 180px; }
-    .new-user-account-table th:nth-child(6),
-    .new-user-account-table td:nth-child(6) { width: 130px; }
-    .new-user-account-table th:nth-child(7),
-    .new-user-account-table td:nth-child(7) { width: 140px; }
-    .new-user-account-table th:nth-child(8),
-    .new-user-account-table td:nth-child(8) { width: 120px; }
-    .new-user-account-table th:nth-child(9),
-    .new-user-account-table td:nth-child(9) { width: 90px; }
-    .new-user-account-table th:nth-child(10),
-    .new-user-account-table td:nth-child(10) { width: 150px; }
-    .new-user-account-table th:nth-child(11),
-    .new-user-account-table td:nth-child(11),
-    .new-user-account-table th:nth-child(12),
-    .new-user-account-table td:nth-child(12),
-    .new-user-account-table th:nth-child(13),
-    .new-user-account-table td:nth-child(13),
-    .new-user-account-table th:nth-child(14),
-    .new-user-account-table td:nth-child(14),
-    .new-user-account-table th:nth-child(16),
-    .new-user-account-table td:nth-child(16) { width: 165px; }
-    .new-user-account-table th:nth-child(15),
-    .new-user-account-table td:nth-child(15) { width: 130px; }
-    .new-user-account-table th:nth-child(17),
-    .new-user-account-table td:nth-child(17) { width: 110px; }
-    .new-user-account-table th:nth-child(18),
-    .new-user-account-table td:nth-child(18) { width: 150px; }
-
-    .new-user-account-pager {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 0 16px 16px;
-      color: var(--muted);
-      font-size: 12px;
-      flex-wrap: wrap;
-    }
-
-    .pager-buttons {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .pager-buttons button,
-    .pager-buttons span {
-      min-width: 28px;
-      height: 28px;
-      display: inline-grid;
-      place-items: center;
-      border-radius: 6px;
-      color: var(--muted);
-      background: #fff;
-      border: 1px solid var(--line);
-      font-weight: 700;
-    }
-
-    .pager-buttons button.active {
-      color: #fff;
-      background: var(--teal);
-      border-color: var(--teal);
-    }
-
-    .new-user-account-modal {
-      width: 780px;
-    }
-
     .activity-manage-modal {
       width: 1120px;
     }
@@ -2196,526 +1970,6 @@
       color: var(--muted);
     }
 
-    .bulk-sms-toolbar {
-      grid-template-columns: minmax(210px, 1.2fr) minmax(130px, .75fr) minmax(130px, .75fr) minmax(150px, .8fr) minmax(150px, .8fr) auto;
-    }
-
-    .bulk-sms-note {
-      margin: 14px 16px 0;
-      padding: 10px 12px;
-      border: 1px solid #cfe2f7;
-      border-radius: 8px;
-      background: #f5faff;
-      color: #4d6680;
-      font-size: 12px;
-      line-height: 1.6;
-    }
-
-    .bulk-sms-summary {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      padding: 14px 16px 0;
-    }
-
-    .bulk-sms-summary .stat strong {
-      font-size: 20px;
-    }
-
-    .bulk-sms-table {
-      min-width: 1520px;
-    }
-
-    .bulk-sms-table th:nth-child(1),
-    .bulk-sms-table td:nth-child(1) { width: 240px; }
-    .bulk-sms-table th:nth-child(2),
-    .bulk-sms-table td:nth-child(2) { width: 110px; }
-    .bulk-sms-table th:nth-child(3),
-    .bulk-sms-table td:nth-child(3) { width: 300px; }
-    .bulk-sms-table th:nth-child(4),
-    .bulk-sms-table td:nth-child(4) { width: 300px; }
-    .bulk-sms-table th:nth-child(5),
-    .bulk-sms-table td:nth-child(5) { width: 170px; }
-    .bulk-sms-table th:nth-child(6),
-    .bulk-sms-table td:nth-child(6) { width: 180px; }
-    .bulk-sms-table th:nth-child(7),
-    .bulk-sms-table td:nth-child(7) { width: 210px; }
-
-    .bulk-sms-task-cell,
-    .bulk-sms-file-cell,
-    .bulk-sms-counts,
-    .bulk-sms-result-counts {
-      display: grid;
-      gap: 5px;
-    }
-
-    .bulk-sms-task-cell strong {
-      font-size: 13px;
-    }
-
-    .bulk-sms-task-cell span,
-    .bulk-sms-file-cell span,
-    .bulk-sms-counts span,
-    .bulk-sms-result-counts span {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-task-no {
-      color: var(--brand);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-    }
-
-    .bulk-sms-counts strong,
-    .bulk-sms-result-counts strong {
-      color: var(--text);
-      font-size: 13px;
-    }
-
-    .bulk-sms-progress {
-      height: 6px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: #e8edf4;
-    }
-
-    .bulk-sms-progress span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, var(--brand), var(--teal));
-    }
-
-    .bulk-sms-progress-text {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .tag.violet {
-      color: var(--violet);
-      background: #efedff;
-    }
-
-    .tag.red {
-      color: var(--red);
-      background: #fff0f0;
-    }
-
-    .bulk-sms-modal {
-      width: 980px;
-    }
-
-    .bulk-sms-modal .modal-foot {
-      justify-content: space-between;
-    }
-
-    .bulk-sms-stepper {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .bulk-sms-step {
-      position: relative;
-      min-height: 54px;
-      padding: 10px 12px 10px 42px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #f9fbff;
-      color: var(--muted);
-    }
-
-    .bulk-sms-step::before {
-      content: attr(data-step);
-      position: absolute;
-      left: 12px;
-      top: 12px;
-      width: 22px;
-      height: 22px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      background: #e3eaf3;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .bulk-sms-step strong,
-    .bulk-sms-step span {
-      display: block;
-    }
-
-    .bulk-sms-step strong {
-      color: var(--text);
-      font-size: 13px;
-    }
-
-    .bulk-sms-step span {
-      margin-top: 3px;
-      font-size: 12px;
-    }
-
-    .bulk-sms-step.active {
-      border-color: #b9d5f2;
-      background: #f1f8ff;
-      color: var(--brand);
-    }
-
-    .bulk-sms-step.active::before {
-      background: var(--brand);
-      color: #fff;
-    }
-
-    .bulk-sms-step.done::before {
-      content: "✓";
-      background: var(--teal);
-      color: #fff;
-    }
-
-    .bulk-sms-upload-box {
-      display: grid;
-      gap: 12px;
-      padding: 24px;
-      border: 1px dashed #9ebbd8;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #f7fbff, #fbfdfd);
-      text-align: center;
-    }
-
-    .bulk-sms-upload-icon {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      background: #e8f2ff;
-      color: var(--brand);
-    }
-
-    .bulk-sms-upload-box strong {
-      font-size: 15px;
-    }
-
-    .bulk-sms-upload-box .asset-tip {
-      max-width: 620px;
-      margin: 0 auto;
-    }
-
-    .bulk-sms-file-ready {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 12px;
-      padding: 12px;
-      border: 1px solid #cfe2f7;
-      border-radius: 8px;
-      background: #f5faff;
-      text-align: left;
-    }
-
-    .bulk-sms-file-ready .file-mark {
-      width: 42px;
-      height: 48px;
-      display: grid;
-      place-items: center;
-      border-radius: 6px;
-      background: #e6f1ff;
-      color: var(--brand);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .bulk-sms-file-ready strong,
-    .bulk-sms-file-ready span {
-      display: block;
-    }
-
-    .bulk-sms-file-ready span {
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-import-status {
-      display: grid;
-      gap: 7px;
-      margin-top: 14px;
-      padding: 12px;
-      border: 1px solid var(--line-soft);
-      border-radius: 8px;
-      background: #fff;
-    }
-
-    .bulk-sms-import-status header {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-import-status header strong {
-      color: var(--text);
-    }
-
-    .bulk-sms-import-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    .bulk-sms-import-item {
-      padding: 10px 12px;
-      border: 1px solid var(--line-soft);
-      border-radius: 8px;
-      background: var(--panel-alt);
-    }
-
-    .bulk-sms-import-item span,
-    .bulk-sms-import-item strong {
-      display: block;
-    }
-
-    .bulk-sms-import-item span {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-import-item strong {
-      margin-top: 5px;
-      font-size: 18px;
-    }
-
-    .bulk-sms-import-item.invalid strong { color: var(--red); }
-    .bulk-sms-import-item.duplicate strong { color: var(--amber); }
-    .bulk-sms-import-item.valid strong { color: var(--green); }
-
-    .bulk-sms-preview-table {
-      min-width: 580px;
-    }
-
-    .bulk-sms-preview-table th,
-    .bulk-sms-preview-table td {
-      padding: 8px 10px;
-    }
-
-    .bulk-sms-preview-table-wrap {
-      margin-top: 14px;
-    }
-
-    .bulk-sms-char-count {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 5px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-send-mode {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .bulk-sms-send-mode label {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-height: 42px;
-      padding: 0 12px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      color: var(--muted);
-      cursor: pointer;
-    }
-
-    .bulk-sms-send-mode label:has(input:checked) {
-      border-color: #9fc5ec;
-      background: #f1f8ff;
-      color: var(--brand);
-    }
-
-    .bulk-sms-send-mode input {
-      accent-color: var(--brand);
-    }
-
-    .bulk-sms-risk-note {
-      margin-top: 2px;
-      padding: 11px 12px;
-      border: 1px solid #f0d59b;
-      border-radius: 8px;
-      background: #fff8e8;
-      color: #755413;
-      line-height: 1.55;
-      font-size: 12px;
-    }
-
-    .bulk-sms-detail-header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 16px;
-      padding: 16px;
-      border-bottom: 1px solid var(--line-soft);
-    }
-
-    .bulk-sms-detail-title {
-      display: grid;
-      gap: 6px;
-    }
-
-    .bulk-sms-detail-title h3 {
-      margin: 0;
-      font-size: 18px;
-    }
-
-    .bulk-sms-detail-title span {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-detail-actions {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .bulk-sms-detail-stats {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 8px;
-      padding: 14px 16px 0;
-    }
-
-    .bulk-sms-detail-stat {
-      padding: 10px;
-      border: 1px solid var(--line-soft);
-      border-radius: 8px;
-      background: var(--panel-alt);
-    }
-
-    .bulk-sms-detail-stat span,
-    .bulk-sms-detail-stat strong {
-      display: block;
-    }
-
-    .bulk-sms-detail-stat span {
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .bulk-sms-detail-stat strong {
-      margin-top: 4px;
-      font-size: 16px;
-    }
-
-    .bulk-sms-detail-section {
-      margin: 14px 16px 0;
-      padding: 14px;
-      border: 1px solid var(--line-soft);
-      border-radius: 8px;
-      background: #fff;
-    }
-
-    .bulk-sms-detail-section h4 {
-      margin: 0 0 10px;
-      font-size: 13px;
-    }
-
-    .bulk-sms-detail-meta {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-    }
-
-    .bulk-sms-detail-meta span,
-    .bulk-sms-detail-meta strong {
-      display: block;
-    }
-
-    .bulk-sms-detail-meta span {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .bulk-sms-detail-meta strong {
-      margin-top: 4px;
-      font-size: 13px;
-    }
-
-    .bulk-sms-message-preview {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #f5f7fb;
-      color: #3e4b60;
-      line-height: 1.6;
-      word-break: break-word;
-    }
-
-    .bulk-sms-phone-table,
-    .bulk-sms-batch-table {
-      min-width: 760px;
-    }
-
-    .bulk-sms-phone-table th:nth-child(1),
-    .bulk-sms-phone-table td:nth-child(1) { width: 130px; }
-    .bulk-sms-phone-table th:nth-child(2),
-    .bulk-sms-phone-table td:nth-child(2) { width: 130px; }
-    .bulk-sms-phone-table th:nth-child(3),
-    .bulk-sms-phone-table td:nth-child(3) { width: 130px; }
-    .bulk-sms-phone-table th:nth-child(4),
-    .bulk-sms-phone-table td:nth-child(4) { width: 150px; }
-    .bulk-sms-phone-table th:nth-child(5),
-    .bulk-sms-phone-table td:nth-child(5) { width: 130px; }
-    .bulk-sms-phone-table th:nth-child(6),
-    .bulk-sms-phone-table td:nth-child(6) { width: 140px; }
-
-    .bulk-sms-batch-table th:nth-child(1),
-    .bulk-sms-batch-table td:nth-child(1) { width: 90px; }
-    .bulk-sms-batch-table th:nth-child(2),
-    .bulk-sms-batch-table td:nth-child(2) { width: 190px; }
-    .bulk-sms-batch-table th:nth-child(3),
-    .bulk-sms-batch-table td:nth-child(3) { width: 180px; }
-    .bulk-sms-batch-table th:nth-child(4),
-    .bulk-sms-batch-table td:nth-child(4) { width: 110px; }
-    .bulk-sms-batch-table th:nth-child(5),
-    .bulk-sms-batch-table td:nth-child(5) { width: 130px; }
-    .bulk-sms-batch-table th:nth-child(6),
-    .bulk-sms-batch-table td:nth-child(6) { width: 150px; }
-
-    .bulk-sms-stop-modal {
-      width: 520px;
-    }
-
-    .bulk-sms-stop-modal .modal-body {
-      padding-bottom: 16px;
-    }
-
-    .bulk-sms-stop-modal .modal-foot {
-      position: static;
-      justify-content: center;
-    }
-
-    .bulk-sms-stop-message {
-      padding: 12px;
-      border: 1px solid #f0c7c7;
-      border-radius: 8px;
-      background: #fff8f8;
-      color: #7f3030;
-      line-height: 1.6;
-    }
-
     @media (max-width: 1180px) {
       .workspace {
         grid-template-columns: 1fr;
@@ -2751,7 +2005,6 @@
       .activity-header,
       .activity-card,
       .activity-manage-toolbar,
-      .new-user-account-toolbar,
       .banner-toolbar,
       .banner-config,
       .check-strip,
@@ -2760,15 +2013,8 @@
       .fsg-toolbar,
       .privacy-editor,
       .report-toolbar,
-      .report-summary,
-      .bulk-sms-toolbar {
+      .report-summary {
         grid-template-columns: 1fr;
-      }
-
-      .new-user-account-actions,
-      .new-user-account-pager {
-        align-items: flex-start;
-        flex-direction: column;
       }
 
       .report-actions {
@@ -2798,25 +2044,8 @@
         grid-template-columns: 1fr 1fr;
       }
 
-      .bulk-sms-summary,
-      .bulk-sms-import-grid,
-      .bulk-sms-detail-stats,
-      .bulk-sms-detail-meta {
-        grid-template-columns: 1fr 1fr;
-      }
-
-      .bulk-sms-detail-header {
-        grid-template-columns: 1fr;
-      }
-
-      .bulk-sms-detail-actions {
-        justify-content: flex-start;
-      }
-
       .form-grid,
-      .asset-grid,
-      .activity-config-form,
-      .bulk-sms-send-mode {
+      .asset-grid {
         grid-template-columns: 1fr;
       }
 
@@ -2850,8 +2079,8 @@
 .cross-info-section{margin:16px 0 24px}.cross-info-section>.compare-panel{margin:12px 0}.cross-info-section>h4{font-size:16px;margin:0 0 12px}
 .cross-info-tabs>[role=tablist]{display:flex;gap:20px;border-bottom:1px solid #dfe6ef;margin-bottom:16px}.cross-info-tabs [role=tab]{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:12px 4px;color:#718097;cursor:pointer;font:inherit}.cross-info-tabs [role=tab][aria-selected=true]{color:#1767b3;border-bottom-color:#1767b3;font-weight:600}.cross-info-tabs [hidden]{display:none!important}.cross-order-card{border:1px solid #dfe6ef;border-radius:10px;margin:14px 0;overflow:hidden}.cross-order-card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px!important;background:#f7f9fc;border-bottom:1px solid #e3eaf2}.cross-order-card>header strong{font-size:14px}.cross-order-card>header span{font-size:12px;color:#718097}.cross-goods-scroll{overflow:auto}.cross-order-card table{width:100%;border-collapse:collapse}.cross-order-card th,.cross-order-card td{padding:12px 16px;text-align:left;border-bottom:1px solid #edf0f4}.cross-order-card th{font-size:12px;color:#718097;background:#fff}.cross-order-card tr:last-child td{border-bottom:0}
 </style>
-<link rel="stylesheet" href="assets/bd-quota/quota.css?v=20261023">
-<link rel="stylesheet" href="assets/idream/idream.css">
+<link rel="stylesheet" href="assets/bd-quota/quota.css">
+<link rel="stylesheet" href="assets/idream/idream.css?v=20261209-row-edit-v5">
 <link rel="stylesheet" href="assets/vendor/quill/quill.snow.css">
 </head>
 <body>
@@ -2868,15 +2097,11 @@
     <symbol id="i-log" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 2 5-6"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></symbol>
-    <symbol id="i-user-check" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="m6 7 1 14h10l1-14"/><path d="M9 7V4h6v3"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></symbol>
     <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 10h18"/><path d="M5 10v10h14V10"/><path d="M4 10 5.5 4h13L20 10"/><path d="M8 20v-5h8v5"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></symbol>
-    <symbol id="i-message" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.6 8.6 0 0 1-3.7-.8L4 20l1.3-3.6A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/><path d="M8 11h.01"/><path d="M12 11h.01"/><path d="M16 11h.01"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></symbol>
-    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
   </svg>
 
   <div class="app">
@@ -2894,19 +2119,18 @@
         <button class="nav-item nav-child" data-nav="activity" data-nav-group="giftCenter"><svg><use href="#i-calendar"/></svg>活动礼品配置</button>
         <button class="nav-item nav-primary" data-nav="activityManage"><svg><use href="#i-calendar"/></svg>活动管理</button>
 <a class="nav-item nav-primary" href="activity-expiry-reminder.html" style="text-decoration:none"><svg><use href="#i-bell"/></svg>活动到期提醒</a>
+<button class="nav-item nav-primary" data-nav="firstAllocation"><svg><use href="#i-store"/></svg>首发量管理</button>
 <button class="nav-item nav-primary" data-nav="giftBinding"><svg><use href="#i-gift"/></svg>活动绑定赠品管理</button>
 <button class="nav-item nav-primary" data-nav="crossBorder"><svg><use href="#i-file"/></svg>跨境订单录入管理</button>
 <button class="nav-item nav-primary" data-nav="aiQuery"><svg><use href="#i-file"/></svg>AI扫码识别查询</button>
 <button class="nav-item nav-primary" data-nav="receipts"><svg><use href="#i-file"/></svg>小票识别管理</button>
-        <button class="nav-item nav-primary" data-nav="newUserAccount"><svg><use href="#i-user-check"/></svg>新客无人账号管理</button>
         <button class="nav-item nav-primary" data-nav="bdQuota"><svg><use href="#i-calendar"/></svg><span>BD渠道妈妈粉月度配额管理</span></button>
         <button class="nav-item nav-primary" data-nav="fsgStores"><svg><use href="#i-store"/></svg>FSG门店查询</button>
-        <button class="nav-item nav-primary" data-nav="bulkSms"><svg><use href="#i-message"/></svg>批量短信任务</button>
         <button class="nav-item nav-primary" data-nav="banner"><svg><use href="#i-list"/></svg>会员服务轮播图管理</button>
         <button class="nav-item nav-primary" data-nav="reports" data-nav-group="reports"><svg><use href="#i-file"/></svg>质检报告管理</button>
         <button class="nav-item nav-child" data-nav="reportLogs" data-nav-group="reports"><svg><use href="#i-log"/></svg>操作记录</button>
-        <button class="nav-item nav-primary" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-file"/></svg>隐私条款管理</button>
-        <button class="nav-item nav-child" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-edit"/></svg>隐私条款维护</button>
+        <button class="nav-item nav-primary active" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-file"/></svg>隐私条款管理</button>
+        <button class="nav-item nav-child active" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-edit"/></svg>隐私条款维护</button>
         <button class="nav-item nav-child" data-nav="privacyRecords" data-nav-group="privacy"><svg><use href="#i-log"/></svg>隐私条款记录</button>
       </nav>
     </aside>
@@ -2914,8 +2138,8 @@
     <main class="main">
       <header class="topbar">
         <div class="crumb" id="breadcrumb">
-          系统首页 /
-          <strong id="pageTitle">FSG门店查询</strong>
+          系统首页 / 隐私条款管理 /
+          <strong id="pageTitle">隐私条款维护</strong>
         </div>
         <div class="top-actions">
           <button class="btn icon-only" title="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
@@ -2999,6 +2223,9 @@
                 <div class="field">
                   <label>活动</label>
                   <select class="select" id="activitySelect">
+                    <option>Y26 新版妈妈粉全国买赠活动</option>
+                    <option>2026 年 7-8 月美素佳儿高活乳源活动</option>
+                    <option>Y25M3 皇家主题买赠活动</option>
                   </select>
                   <div class="asset-tip">请先选择活动，再同步该活动下的礼品数据。</div>
                 </div>
@@ -3007,8 +2234,8 @@
                 </div>
               </div>
               <div class="activity-card">
-                <div class="info-box"><span>活动 code</span><strong id="activityConfigCode">-</strong></div>
-                <div class="info-box"><span>活动时间</span><strong id="activityConfigTime">-</strong></div>
+                <div class="info-box"><span>活动 code</span><strong>NT_YY223DH_N_241001</strong></div>
+                <div class="info-box"><span>活动时间</span><strong>2026-07-11 至 2026-08-11</strong></div>
                 <div class="info-box"><span>已绑定礼品</span><strong id="boundCount">0 个</strong></div>
                 <div class="info-box"><span>前端状态</span><strong><span class="tag green">生效中</span></strong></div>
               </div>
@@ -3027,7 +2254,8 @@
             </div>
           </section>
 
-          <section class="page" id="giftBindingPage"><div class="panel"><div id="idActivityFilter" hidden><label>活动 <input id="idBindingActivity" list="idActivityMatches" placeholder="输入活动名称 / 活动编码匹配" autocomplete="off"><datalist id="idActivityMatches"></datalist></label></div><div id="idBindingContent"></div></div></section>
+          <section class="page" id="firstAllocationPage"><div class="panel first-allocation"><fieldset><legend>导入库存</legend><div class="allocation-guide"><strong>使用范围填写参考：</strong><br><code>normal</code> 或“普通”：普通人员可用；<br><code>flowfmc</code> 或“流促”：流促人员可用；<br><code>normal,flowfmc</code> 或“普通,流促”：两类人员共享同一条库存；<br>留空或旧模板缺少该列时默认为普通。CSV中含英文逗号的值须用英文双引号包裹，例如 <code>"normal,flowfmc"</code> 或 <code>"普通,流促"</code>。</div><div class="allocation-checks"><strong>导入前校验</strong><ol><li>礼品代码必须已创建：若不存在，报错“礼品代码不存在，请先创建礼品”，导入失败。</li><li>赠品必须已关联到对应活动：若未关联，报错“赠品未关联到活动，请先完成关联”，导入失败。</li></ol><p>请先完成礼品创建及活动关联，再导入库存。</p></div><label class="allocation-scenario">模拟校验场景（仅用于原型演示） <select id="allocationScenario"><option value="valid">礼品已创建且已关联活动</option><option value="missing">礼品代码不存在</option><option value="unbound">赠品未关联活动</option></select></label><div class="allocation-actions"><button class="btn primary" id="allocationTemplate">↓ 模板下载</button><button class="btn primary" id="allocationImport">↑ 导入(Excel)</button><button class="btn primary" id="allocationResults">⌕ 查询导入结果</button><input id="allocationFile" type="file" accept=".xlsx,.xls,.csv" hidden></div><p class="allocation-warning">注:虚拟库存：如门店参加，但是库存不是导门店；同时间段为相同库存</p><p id="allocationStatus" role="status" class="id-sub"></p></fieldset><div id="allocationResultPanel" hidden><h3>导入结果</h3><div class="table-wrap"><table><thead><tr><th>文件名称</th><th>导入时间</th><th>状态</th><th>说明</th></tr></thead><tbody id="allocationResultRows"></tbody></table></div><p class="id-sub">原型仅演示文件选择与结果查询，不解析库存、不写入真实数据。</p></div></div></section>
+          <section class="page" id="giftBindingPage"><div class="panel"><div id="idActivityFilter" hidden><label>活动 <input id="idBindingActivity" list="idActivityMatches" autocomplete="off"><datalist id="idActivityMatches"></datalist></label></div><div id="idBindingContent"></div></div></section>
           <section class="page" id="activityManagePage">
             <div class="panel">
               <div class="toolbar activity-manage-toolbar">
@@ -3064,298 +2292,6 @@
                   </thead>
                   <tbody id="activityManageTable"></tbody>
                 </table>
-              </div>
-            </div>
-          </section>
-
-          <section class="page" id="activityConfigPage">
-            <div class="panel">
-              <div class="activity-config-head">
-                <div class="activity-config-title">
-                  <h2 id="activityConfigTitle">活动配置</h2>
-                  <span id="activityConfigMeta">-</span>
-                </div>
-                <div class="btn-row">
-                  <button class="btn" id="backActivityManageBtn">返回活动管理</button>
-                  <button class="btn primary" id="saveActivityConfigBtn"><svg class="icon"><use href="#i-save"/></svg>保存</button>
-                </div>
-              </div>
-
-              <div class="activity-config-tabs" id="activityConfigTabs" role="tablist">
-                <button class="activity-config-tab" data-activity-config-tab="basic">基本配置</button>
-                <button class="activity-config-tab" data-activity-config-tab="link">活动链接</button>
-                <button class="activity-config-tab" data-activity-config-tab="image">图片配置</button>
-                <button class="activity-config-tab" data-activity-config-tab="join">参与规则</button>
-                <button class="activity-config-tab" data-activity-config-tab="validate">校验规则</button>
-                <button class="activity-config-tab" data-activity-config-tab="writeoff">核销消息</button>
-                <button class="activity-config-tab" data-activity-config-tab="ruleCopy">活动规则文案</button>
-              </div>
-
-              <div class="activity-config-body">
-                <section class="activity-config-panel" data-activity-config-panel="basic">
-                  <div class="activity-config-form">
-                    <div class="field">
-                      <label>活动名称</label>
-                      <input class="input" id="activityConfigName" readonly />
-                    </div>
-                    <div class="field">
-                      <label>活动代码</label>
-                      <input class="input" id="activityConfigCodeInput" readonly />
-                    </div>
-                    <div class="field">
-                      <label>活动类型</label>
-                      <input class="input" id="activityConfigTypeInput" readonly />
-                    </div>
-                    <div class="field">
-                      <label>活动品牌</label>
-                      <input class="input" id="activityConfigBrandInput" />
-                    </div>
-                    <div class="field">
-                      <label>注册隐私条款渠道</label>
-                      <select class="select" id="activityConfigPrivacyChannel">
-                        <option value="member">会员服务小程序</option>
-                        <option value="elearning">E-learning</option>
-                        <option value="idream">iDream</option>
-                        <option value="momclass">妈妈班</option>
-                        <option value="roadshow">路演</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>活动时间</label>
-                      <input class="input" id="activityConfigTimeInput" readonly />
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="link">
-                  <div class="activity-config-form">
-                    <div class="field full">
-                      <label>活动 H5 链接</label>
-                      <input class="input" id="activityConfigH5Link" placeholder="https://campaign.friso.com.cn/activity" />
-                    </div>
-                    <div class="field">
-                      <label>小程序 AppID</label>
-                      <input class="input" id="activityConfigMiniAppId" placeholder="wxFrisoMemberMini" />
-                    </div>
-                    <div class="field">
-                      <label>小程序页面路径</label>
-                      <input class="input" id="activityConfigMiniPath" placeholder="/pages/activity/detail/index" />
-                    </div>
-                    <div class="field full">
-                      <label>分享标题</label>
-                      <input class="input" id="activityConfigShareTitle" placeholder="请输入分享标题" />
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="image">
-                  <div class="activity-config-form">
-                    <div class="field">
-                      <label>活动主图</label>
-                      <div class="upload-frame">建议尺寸 750×420，支持 JPG / PNG</div>
-                    </div>
-                    <div class="field">
-                      <label>活动列表图</label>
-                      <div class="upload-frame">用于活动列表卡片展示</div>
-                    </div>
-                    <div class="field">
-                      <label>分享图</label>
-                      <div class="upload-frame">用于微信分享封面</div>
-                    </div>
-                    <div class="field">
-                      <label>规则页 Banner</label>
-                      <div class="upload-frame">用于规则页顶部展示</div>
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="join">
-                  <div class="activity-config-form">
-                    <div class="field">
-                      <label>参与人群</label>
-                      <select class="select" id="activityConfigAudience">
-                        <option>全部会员</option>
-                        <option>新客会员</option>
-                        <option>老客会员</option>
-                        <option>指定渠道会员</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>每人参与次数</label>
-                      <input class="input" id="activityConfigJoinLimit" value="1" />
-                    </div>
-                    <div class="field full">
-                      <label>参与说明</label>
-                      <textarea class="textarea" id="activityConfigJoinDesc">用户在活动期内完成扫码或指定任务后，可参与活动权益领取。</textarea>
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="validate">
-                  <div class="activity-config-form">
-                    <div class="field">
-                      <label>门店校验</label>
-                      <select class="select" id="activityConfigStoreCheck">
-                        <option>按活动门店名单校验</option>
-                        <option>不校验门店</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>小票校验</label>
-                      <select class="select" id="activityConfigReceiptCheck">
-                        <option>校验小票日期和数量</option>
-                        <option>仅校验小票日期</option>
-                        <option>不校验小票</option>
-                      </select>
-                    </div>
-                    <div class="field full">
-                      <label>校验失败提示</label>
-                      <textarea class="textarea" id="activityConfigValidateMessage">当前上传信息未满足活动参与条件，请核对活动时间、门店和购买数量后重新提交。</textarea>
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="writeoff">
-                  <div class="activity-config-form">
-                    <div class="field full">
-                      <label>核销成功消息</label>
-                      <textarea class="textarea" id="activityConfigWriteoffSuccess">核销成功，礼品权益已发放，请前往我的礼品查看。</textarea>
-                    </div>
-                    <div class="field full">
-                      <label>核销失败消息</label>
-                      <textarea class="textarea" id="activityConfigWriteoffFail">核销失败，请联系活动运营人员处理。</textarea>
-                    </div>
-                  </div>
-                </section>
-
-                <section class="activity-config-panel" data-activity-config-panel="ruleCopy">
-                  <div class="activity-config-form">
-                    <div class="field full">
-                      <label>渠道</label>
-                      <select class="select" id="activityRuleChannel">
-                        <option value="">请选择</option>
-                        <option>品牌新客活动规则</option>
-                        <option>首购新学员价规则</option>
-                        <option>首购买赠规则</option>
-                        <option>首购摇红包规则</option>
-                      </select>
-                    </div>
-                    <div class="field full">
-                      <label><span class="required">*</span>使用规则</label>
-                      <div class="rich-editor">
-                        <div class="rich-toolbar" aria-label="富文本工具栏">
-                          <span>HTML</span><span>B</span><span>I</span><span>U</span><span>A</span><span>abc</span><span>x²</span><span>◆</span><span>“”</span><span>T</span><span>自定义标题</span><span>段落格式</span><span>字体</span><span>字号</span>
-                        </div>
-                        <textarea class="rule-editor" id="activityRuleEditor">1. 活动期间用户按页面提示完成扫码、门店或购买凭证校验后，可参与活动。
-2. 同一用户、同一门店或同一小票是否可重复参与，以当前渠道规则配置为准。
-3. 若发现异常参与、伪造凭证或不符合活动条件，平台有权取消参与资格。</textarea>
-                      </div>
-                      <div class="activity-config-note">活动规则文案按渠道维护，保存后仅影响当前活动对应渠道的前端规则展示。</div>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </section>
-
-          <section class="page" id="newUserAccountPage">
-            <div class="panel">
-              <div class="toolbar new-user-account-toolbar">
-                <div class="field">
-                  <label>活动名称</label>
-                  <select class="select" id="newUserActivityFilter">
-                    <option value="">全部活动</option>
-                    <option value="NT_Y25MRMD_A_250301">Y25 无人门店新学员活动</option>
-                    <option value="NT_Y26NUSTORE_A_260801">Y26 无人门店新客活动</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>用户名称</label>
-                  <input class="input" id="newUserNameFilter" placeholder="用户名称 / 登录名称" />
-                </div>
-                <div class="field">
-                  <label>门店代码</label>
-                  <input class="input" id="newUserStoreCodeFilter" placeholder="门店代码" />
-                </div>
-                <div class="field">
-                  <label>状态</label>
-                  <select class="select" id="newUserStatusFilter">
-                    <option value="">全部状态</option>
-                    <option>启用</option>
-                    <option>禁用</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>审核状态</label>
-                  <select class="select" id="newUserReviewStatusFilter">
-                    <option value="">全部</option>
-                    <option>待审核</option>
-                    <option>审核通过</option>
-                    <option>审核驳回</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>创建时间</label>
-                  <input class="input" id="newUserCreatedAtFilter" type="date" />
-                </div>
-                <div class="field">
-                  <label>开始时间</label>
-                  <input class="input" id="newUserStartAtFilter" type="date" />
-                </div>
-                <div class="field">
-                  <label>结束时间</label>
-                  <input class="input" id="newUserEndAtFilter" type="date" />
-                </div>
-                <div class="btn-row">
-                  <button class="btn primary" id="queryNewUserAccountBtn"><svg class="icon"><use href="#i-search"/></svg>查询</button>
-                  <button class="btn" id="resetNewUserAccountBtn">重置</button>
-                </div>
-              </div>
-
-              <div class="new-user-account-actions">
-                <button class="btn primary" id="importNewUserAccountBtn"><svg class="icon"><use href="#i-upload"/></svg>追加导入(Excel)</button>
-                <button class="btn" id="exportNewUserAccountBtn"><svg class="icon"><use href="#i-download"/></svg>导出(Excel)</button>
-                <button class="btn" id="downloadNewUserTemplateBtn"><svg class="icon"><use href="#i-download"/></svg>模板下载</button>
-              </div>
-
-              <div class="table-wrap">
-                <table class="new-user-account-table" aria-label="新客无人账号管理列表">
-                  <thead>
-                    <tr>
-                      <th>Id</th>
-                      <th>活动code</th>
-                      <th>活动名称</th>
-                      <th>门店code</th>
-                      <th>门店名称</th>
-                      <th>用户code</th>
-                      <th>登录名称</th>
-                      <th>登录密码</th>
-                      <th>状态</th>
-                      <th>备注</th>
-                      <th>开始时间</th>
-                      <th>结束时间</th>
-                      <th>更新时间</th>
-                      <th>创建时间</th>
-                      <th>审核手机号</th>
-                      <th>审核时间</th>
-                      <th>审核状态</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="newUserAccountTable"></tbody>
-                </table>
-              </div>
-              <div class="new-user-account-pager">
-                <div class="pager-buttons">
-                  <span>‹</span>
-                  <button class="active">1</button>
-                  <button>2</button>
-                  <button>3</button>
-                  <span>...</span>
-                  <button>248</button>
-                  <span>›</span>
-                </div>
-                <div id="newUserAccountPageInfo">共 0 条，10 条/页</div>
               </div>
             </div>
           </section>
@@ -3405,82 +2341,6 @@
                     </tr>
                   </thead>
                   <tbody id="fsgStoreTable"></tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <section class="page" id="bulkSmsPage">
-            <div class="panel">
-              <div class="toolbar bulk-sms-toolbar">
-                <div class="field">
-                  <label>任务编号 / 任务名称</label>
-                  <input class="input" id="bulkSmsKeyword" placeholder="输入任务编号或名称" />
-                </div>
-                <div class="field">
-                  <label>创建人</label>
-                  <select class="select" id="bulkSmsCreatorFilter">
-                    <option value="">全部人员</option>
-                    <option>活动运营</option>
-                    <option>管理员</option>
-                    <option>系统</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>任务状态</label>
-                  <select class="select" id="bulkSmsStatusFilter">
-                    <option value="">全部状态</option>
-                    <option value="Importing">导入中</option>
-                    <option value="Draft">草稿</option>
-                    <option value="Pending">待发送</option>
-                    <option value="Sending">发送中</option>
-                    <option value="WaitingReport">等待回执</option>
-                    <option value="Completed">已完成</option>
-                    <option value="PartialFailed">部分失败</option>
-                    <option value="Failed">发送失败</option>
-                    <option value="Cancelled">已停止</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>创建时间起</label>
-                  <input class="input" id="bulkSmsCreatedAfter" type="date" />
-                </div>
-                <div class="field">
-                  <label>计划发送时间起</label>
-                  <input class="input" id="bulkSmsScheduledAfter" type="date" />
-                </div>
-                <div class="btn-row">
-                  <button class="btn primary" id="queryBulkSmsBtn"><svg class="icon"><use href="#i-search"/></svg>查询</button>
-                  <button class="btn" id="resetBulkSmsBtn">重置</button>
-                  <button class="btn teal" id="newBulkSmsBtn"><svg class="icon"><use href="#i-plus"/></svg>新建任务</button>
-                </div>
-              </div>
-
-              <div class="bulk-sms-note">
-                单任务最多 100 万个有效且去重后的手机号；支持 `.xlsx`、`.csv`，超过 10 万条建议使用 CSV。手机号在列表中默认脱敏，明文仅用于受权限保护的失败号码导出。
-              </div>
-
-              <div class="bulk-sms-summary">
-                <div class="stat"><span>待发送任务</span><strong id="bulkSmsPendingTaskCount">0</strong></div>
-                <div class="stat"><span>发送中 / 等待回执</span><strong id="bulkSmsRunningTaskCount">0</strong></div>
-                <div class="stat"><span>今日已受理号码</span><strong id="bulkSmsAcceptedToday">0</strong></div>
-                <div class="stat"><span>待人工处理号码</span><strong id="bulkSmsAttentionCount">0</strong></div>
-              </div>
-
-              <div class="table-wrap">
-                <table class="bulk-sms-table" aria-label="批量短信任务列表">
-                  <thead>
-                    <tr>
-                      <th>任务信息</th>
-                      <th>状态</th>
-                      <th>文件与导入统计</th>
-                      <th>发送与回执统计</th>
-                      <th>发送方式 / 计划时间</th>
-                      <th>创建人 / 创建时间</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bulkSmsTable"></tbody>
                 </table>
               </div>
             </div>
@@ -3808,13 +2668,13 @@
     </main>
   </div>
 
-  <div class="drawer-backdrop" id="drawerBackdrop"></div>
-  <aside class="drawer" id="giftDrawer" aria-label="礼品编辑抽屉">
-    <div class="drawer-head">
-      <h2 id="drawerTitle">新增礼品</h2>
+  <div class="modal-backdrop" id="drawerBackdrop"></div>
+  <section class="modal gift-modal" id="giftDrawer" aria-label="礼品编辑弹框">
+    <div class="modal-head">
+      <h2 id="drawerTitle">同步礼品</h2>
       <button class="btn icon-only" id="closeDrawerBtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
     </div>
-    <div class="drawer-body">
+    <div class="modal-body">
       <div class="inner-tabs" id="drawerTabs">
         <button class="active" data-section="base">基础信息</button>
         <button data-section="assets">展示素材</button>
@@ -3882,196 +2742,13 @@
         </div>
       </section>
     </div>
-    <div class="drawer-foot">
+    <div class="modal-foot">
       <button class="btn" id="cancelDrawerBtn">取消</button>
       <button class="btn primary" id="saveGiftBtn"><svg class="icon"><use href="#i-save"/></svg>保存并预览</button>
     </div>
-  </aside>
+  </section>
 
   <div class="modal-backdrop" id="modalBackdrop"></div>
-
-  <section class="modal bulk-sms-modal" id="bulkSmsCreateModal" aria-label="新建批量短信任务">
-    <div class="modal-head">
-      <h2>新建批量短信任务</h2>
-      <button class="btn icon-only" id="closeBulkSmsCreateBtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <div class="bulk-sms-stepper">
-        <div class="bulk-sms-step active" data-step="1" id="bulkSmsStepUpload">
-          <strong>上传并解析名单</strong>
-          <span>异步校验、去重并生成导入统计</span>
-        </div>
-        <div class="bulk-sms-step" data-step="2" id="bulkSmsStepConfirm">
-          <strong>填写任务并确认</strong>
-          <span>配置文案、发送方式和计划时间</span>
-        </div>
-      </div>
-
-      <section id="bulkSmsCreateStep1">
-        <div class="bulk-sms-upload-box" id="bulkSmsUploadBox">
-          <div class="bulk-sms-upload-icon"><svg class="icon"><use href="#i-upload"/></svg></div>
-          <strong>上传手机号白名单文件</strong>
-          <div class="asset-tip">支持 .xlsx、.csv；读取第一个 Sheet / 第一列，第一行为表头。手机号会按中国大陆手机号规则校验并在任务内去重。</div>
-          <div class="btn-row" style="justify-content:center">
-            <button class="btn primary" id="chooseBulkSmsFileBtn"><svg class="icon"><use href="#i-upload"/></svg>选择文件</button>
-            <button class="btn" id="demoBulkSmsFileBtn">载入示例文件</button>
-            <input id="bulkSmsFileInput" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
-          </div>
-        </div>
-
-        <div class="bulk-sms-file-ready" id="bulkSmsFileReady" hidden>
-          <div class="file-mark" id="bulkSmsFileExt">CSV</div>
-          <div>
-            <strong id="bulkSmsFileName">白名单名单.csv</strong>
-            <span id="bulkSmsFileMeta">文件已上传，等待解析</span>
-          </div>
-          <button class="btn" id="replaceBulkSmsFileBtn">重新选择</button>
-        </div>
-
-        <div class="bulk-sms-import-status" id="bulkSmsImportStatus" hidden>
-          <header><strong id="bulkSmsImportStatusTitle">正在解析文件</strong><span id="bulkSmsImportProgressText">0%</span></header>
-          <div class="bulk-sms-progress"><span id="bulkSmsImportProgressBar" style="width:0%"></span></div>
-          <div class="bulk-sms-progress-text"><span id="bulkSmsImportProgressDetail">等待开始</span><span>异步导入任务</span></div>
-        </div>
-
-        <div id="bulkSmsImportResult" hidden>
-          <div class="bulk-sms-import-grid">
-            <div class="bulk-sms-import-item"><span>导入总数</span><strong id="bulkSmsImportTotal">0</strong></div>
-            <div class="bulk-sms-import-item valid"><span>有效去重数</span><strong id="bulkSmsImportValid">0</strong></div>
-            <div class="bulk-sms-import-item invalid"><span>无效号码</span><strong id="bulkSmsImportInvalid">0</strong></div>
-            <div class="bulk-sms-import-item duplicate"><span>重复号码</span><strong id="bulkSmsImportDuplicate">0</strong></div>
-          </div>
-          <div class="btn-row" style="justify-content:flex-start;margin-top:10px">
-            <button class="btn" id="exportBulkSmsInvalidBtn"><svg class="icon"><use href="#i-download"/></svg>导出无效号码</button>
-            <button class="btn" id="exportBulkSmsDuplicateBtn"><svg class="icon"><use href="#i-download"/></svg>导出重复号码</button>
-          </div>
-          <div class="table-wrap bulk-sms-preview-table-wrap">
-            <table class="bulk-sms-preview-table" aria-label="手机号脱敏预览">
-              <thead><tr><th>文件行号</th><th>手机号（脱敏）</th><th>导入结果</th><th>校验说明</th></tr></thead>
-              <tbody id="bulkSmsPreviewTable"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="bulkSmsCreateStep2" hidden>
-        <div class="form-grid">
-          <div class="field">
-            <label>任务名称<span class="required">*</span></label>
-            <input class="input" id="bulkSmsTaskNameInput" placeholder="如：9 月会员召回短信" />
-          </div>
-          <div class="field">
-            <label>导入名单</label>
-            <input class="input" id="bulkSmsTaskFileReadonly" readonly />
-          </div>
-          <div class="field full">
-            <label>短信业务文案<span class="required">*</span></label>
-            <textarea class="textarea" id="bulkSmsContentInput" maxlength="1000" placeholder="请输入短信业务文案，不要填写【美素佳儿】等短信签名"></textarea>
-            <div class="bulk-sms-char-count"><span id="bulkSmsContentCount">0 / 1000</span></div>
-            <div class="asset-tip">请勿填写短信签名，短信平台会自动添加。所有接收人使用同一份文案，本期不支持个性化变量。</div>
-          </div>
-          <div class="field full">
-            <label>发送方式<span class="required">*</span></label>
-            <div class="bulk-sms-send-mode">
-              <label><input type="radio" name="bulkSmsSendMode" value="immediate" checked />立即发送<span>确认后进入待发送队列</span></label>
-              <label><input type="radio" name="bulkSmsSendMode" value="scheduled" />定时发送<span>使用北京时间 Asia/Shanghai</span></label>
-            </div>
-          </div>
-          <div class="field" id="bulkSmsScheduleField" hidden>
-            <label>计划发送时间<span class="required">*</span></label>
-            <input class="input" id="bulkSmsScheduleInput" type="datetime-local" value="2026-09-24T10:00" />
-          </div>
-          <div class="field full">
-            <label>备注</label>
-            <textarea class="textarea" id="bulkSmsRemarkInput" placeholder="补发任务可填写原任务编号和补发原因"></textarea>
-          </div>
-        </div>
-        <div class="bulk-sms-risk-note">
-          资费提示：短信按摩道云实际返回的 fee 计费；确认后将按每批最多 1000 个号码提交。系统不会自动重试超时或失败请求，请确认名单、文案和发送时间后再继续。
-        </div>
-        <div class="bulk-sms-detail-section" style="margin-left:0;margin-right:0">
-          <h4>确认摘要</h4>
-          <div class="bulk-sms-detail-meta">
-            <div><span>有效去重人数</span><strong id="bulkSmsConfirmValidCount">9,860</strong></div>
-            <div><span>发送方式</span><strong id="bulkSmsConfirmMode">立即发送</strong></div>
-            <div><span>计划时间</span><strong id="bulkSmsConfirmSchedule">确认后排队</strong></div>
-            <div><span>手机号展示</span><strong>页面统一脱敏</strong></div>
-          </div>
-        </div>
-      </section>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" id="cancelBulkSmsCreateBtn">取消</button>
-      <div class="btn-row">
-        <button class="btn" id="backBulkSmsStepBtn" hidden>上一步</button>
-        <button class="btn" id="saveBulkSmsDraftBtn" hidden><svg class="icon"><use href="#i-save"/></svg>保存草稿</button>
-        <button class="btn primary" id="nextBulkSmsStepBtn"><svg class="icon"><use href="#i-arrow"/></svg>下一步</button>
-        <button class="btn teal" id="confirmBulkSmsBtn" hidden><svg class="icon"><use href="#i-save"/></svg>确认创建任务</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="modal bulk-sms-modal" id="bulkSmsDetailModal" aria-label="批量短信任务详情">
-    <div class="modal-head">
-      <h2>批量短信任务详情</h2>
-      <button class="btn icon-only" id="closeBulkSmsDetailBtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="modal-body" style="padding:0 0 84px">
-      <div class="bulk-sms-detail-header">
-        <div class="bulk-sms-detail-title">
-          <h3 id="bulkSmsDetailName">9 月会员召回短信</h3>
-          <span id="bulkSmsDetailNo">SMS20260923001 · 活动运营创建于 2026-09-23 09:20</span>
-          <div id="bulkSmsDetailStatus"></div>
-        </div>
-        <div class="bulk-sms-detail-actions">
-          <button class="btn" id="exportBulkSmsDetailBtn"><svg class="icon"><use href="#i-download"/></svg>导出异常号码</button>
-          <button class="btn danger" id="stopBulkSmsDetailBtn"><svg class="icon"><use href="#i-stop"/></svg>停止剩余发送</button>
-        </div>
-      </div>
-      <div class="bulk-sms-detail-stats" id="bulkSmsDetailStats"></div>
-      <section class="bulk-sms-detail-section">
-        <h4>基本信息</h4>
-        <div class="bulk-sms-detail-meta" id="bulkSmsDetailMeta"></div>
-        <div class="bulk-sms-message-preview" id="bulkSmsDetailContent"></div>
-      </section>
-      <section class="bulk-sms-detail-section">
-        <h4>手机号明细（示例）</h4>
-        <div class="table-wrap" style="padding:0">
-          <table class="bulk-sms-phone-table" aria-label="短信手机号明细">
-            <thead><tr><th>手机号（脱敏）</th><th>导入状态</th><th>批次号</th><th>提交状态</th><th>送达状态</th><th>resultCode</th></tr></thead>
-            <tbody id="bulkSmsPhoneTable"></tbody>
-          </table>
-        </div>
-      </section>
-      <section class="bulk-sms-detail-section">
-        <h4>发送批次</h4>
-        <div class="table-wrap" style="padding:0">
-          <table class="bulk-sms-batch-table" aria-label="短信发送批次">
-            <thead><tr><th>批次号</th><th>outParam</th><th>token</th><th>人数</th><th>平台状态</th><th>费用 / 时间</th></tr></thead>
-            <tbody id="bulkSmsBatchTable"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-    <div class="modal-foot">
-      <div class="asset-tip">未收到回执的号码保持“等待回执”，不会因页面关闭而自动结束。</div>
-      <button class="btn primary" id="closeBulkSmsDetailFootBtn">关闭</button>
-    </div>
-  </section>
-
-  <section class="modal bulk-sms-stop-modal" id="bulkSmsStopModal" aria-label="停止剩余发送确认">
-    <div class="modal-head">
-      <h2>停止剩余发送</h2>
-      <button class="btn icon-only" id="closeBulkSmsStopBtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <div class="bulk-sms-stop-message" id="bulkSmsStopMessage">停止后只会影响尚未提交给摩道云的号码，已领取、已提交和已收到回执的号码不受影响。</div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" id="cancelBulkSmsStopBtn">取消</button>
-      <button class="btn danger" id="confirmBulkSmsStopBtn"><svg class="icon"><use href="#i-stop"/></svg>确认停止</button>
-    </div>
-  </section>
 
   <section class="modal privacy-modal" id="privacyModal" aria-label="隐私条款编辑弹窗">
     <div class="modal-head">
@@ -4270,53 +2947,6 @@
     <div class="modal-foot">
       <button class="btn" id="cancelActivityManageModalBtn">取消</button>
       <button class="btn primary" id="saveActivityManageBtn"><svg class="icon"><use href="#i-save"/></svg>确认保存</button>
-    </div>
-  </section>
-
-  <section class="modal new-user-account-modal" id="newUserAccountModal" aria-label="新客无人账号有效时间编辑弹窗">
-    <div class="modal-head">
-      <h2 id="newUserAccountModalTitle">编辑有效时间</h2>
-      <button class="btn icon-only" id="closeNewUserAccountModalBtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <div class="form-grid">
-        <div class="field">
-          <label>登录名称</label>
-          <input class="input" id="newUserAccountLoginName" readonly />
-        </div>
-        <div class="field">
-          <label>门店代码</label>
-          <input class="input" id="newUserAccountStoreCode" readonly />
-        </div>
-        <div class="field full">
-          <label>门店名称</label>
-          <input class="input" id="newUserAccountStoreName" readonly />
-        </div>
-        <div class="field">
-          <label>开始时间<span class="required">*</span></label>
-          <input class="input" id="newUserAccountStartAt" type="datetime-local" />
-        </div>
-        <div class="field">
-          <label>结束时间<span class="required">*</span></label>
-          <input class="input" id="newUserAccountEndAt" type="datetime-local" />
-        </div>
-        <div class="field">
-          <label>状态</label>
-          <input class="input" id="newUserAccountStatus" readonly />
-        </div>
-        <div class="field">
-          <label>审核状态</label>
-          <input class="input" id="newUserAccountReviewStatus" readonly />
-        </div>
-        <div class="field full">
-          <label>备注</label>
-          <input class="input" id="newUserAccountRemark" readonly />
-        </div>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" id="cancelNewUserAccountModalBtn">取消</button>
-      <button class="btn primary" id="saveNewUserAccountBtn"><svg class="icon"><use href="#i-save"/></svg>确认保存</button>
     </div>
   </section>
 
@@ -4532,20 +3162,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     ];
 
     let currentActivityManageId = "1651";
-    let currentActivityConfigTab = "ruleCopy";
-    const defaultActivityRuleChannels = [
-      "皇家 1 段复购活动规则",
-      "皇家 2 段复购活动规则",
-      "皇家 3 段复购活动规则",
-      "妈妈粉派样 FMC 渠道活动规则",
-      "妈妈粉派样 EMD 渠道活动规则"
-    ];
-    const newLearnerActivityRuleChannels = [
-      "品牌新客活动规则",
-      "首购新学员价规则",
-      "首购买赠规则",
-      "首购摇红包规则"
-    ];
     let activityManageItems = [
       { id: "1651", name: "RKA无导门店买赠活动", code: "B_RKAMDMD_A_260801", startAt: "2026-08-01", endAt: "2026-09-01", logisticsDeadlineDays: "", logisticsEndAt: "", type: "buyfree_cam", brand: "所有", intro: "", category: "buyfree_cam", privacyChannel: "member", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动说明.pdf" },
       { id: "1650", name: "尊悦新客复购扫码活动", code: "NT_ZYXKFGS_Z_260801", startAt: "2026-08-01", endAt: "2028-12-31", logisticsDeadlineDays: "", logisticsEndAt: "", type: "newuser_take", brand: "ZY", intro: "", category: "newuser_take", privacyChannel: "elearning", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动手册.pdf" },
@@ -4556,23 +3172,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       { id: "1645", name: "源悦 Smart UGC", code: "CR_YYSmart_N_260601", startAt: "2026-06-01", endAt: "2027-06-30", logisticsDeadlineDays: "", logisticsEndAt: "", type: "crm_cam", brand: "源悦", intro: "源悦 Smart UGC", category: "crm_cam", privacyChannel: "momclass", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动手册.pdf" },
       { id: "1643", name: "EMD KOS活动", code: "CR_EMDKOSH_P_260506", startAt: "2026-05-06", endAt: "2026-12-31", logisticsDeadlineDays: "", logisticsEndAt: "", type: "crm_cam", brand: "皇家", intro: "EMD-KOS活动草案", category: "crm_cam", privacyChannel: "roadshow", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动说明.pdf" },
       { id: "1642", name: "Friso皇家美素佳儿...", code: "B_BDCYMMP_P_260501", startAt: "2026-08-01", endAt: "2026-09-01", logisticsDeadlineDays: "46", logisticsEndAt: "2026-09-01", type: "buyfree_cam", brand: "pura", intro: "#idreamstokedit#", category: "buyfree_cam", privacyChannel: "member", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "操作手册.pdf" },
-      { id: "1641", name: "爱婴岛跨境买赠活动", code: "B_AYDKJMZ_V_260401", startAt: "2026-04-01", endAt: "2027-01-01", logisticsDeadlineDays: "", logisticsEndAt: "", type: "buyfree_cam", brand: "NL", intro: "", category: "buyfree_cam", privacyChannel: "elearning", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动说明.pdf" },
-      { id: "6", name: "菲常美妈新学员活动", code: "e-learning", startAt: "2018-01-01", endAt: "2099-01-01", logisticsDeadlineDays: "", logisticsEndAt: "", type: "newuser_conv", brand: "所有", intro: "2019年2月妈妈粉上新，1月2日活动说明", category: "newuser_take", privacyChannel: "elearning", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动说明.pdf" }
-    ];
-
-    let currentNewUserAccountId = "2547";
-    let newUserAccounts = [
-      { id: "2547", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "10088836", storeName: "健雅儿临高购物公园店", userCode: "", loginName: "VCCR10088836", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:11:57", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2548", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "30006040", storeName: "健雅儿三亚妇幼店", userCode: "", loginName: "VCCR30006040", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:20:35", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2549", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004833", storeName: "健雅儿儋州东坡店", userCode: "", loginName: "VCCR80004833", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:10:28", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "审核通过" },
-      { id: "2550", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80026365", storeName: "健雅儿琼海东风店", userCode: "", loginName: "VCCR80026365", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:22:32", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2551", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004798", storeName: "健雅儿儋州人民中路店", userCode: "", loginName: "VCCR80004798", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:08:45", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2552", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004801", storeName: "健雅儿儋州白马井店", userCode: "", loginName: "VCCR80004801", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:09:19", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "审核通过" },
-      { id: "2553", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004802", storeName: "健雅儿儋州农垦医院店", userCode: "", loginName: "VCCR80004802", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:09:34", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2554", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004803", storeName: "健雅儿儋州洋浦华浦路店", userCode: "", loginName: "VCCR80004803", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:09:54", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2555", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004804", storeName: "健雅儿儋州八一店", userCode: "", loginName: "VCCR80004804", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:10:10", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "审核驳回" },
-      { id: "2556", activityCode: "NT_Y25MRMD_A_250301", activityName: "Y25 无人门店新学员活动", storeCode: "80004812", storeName: "健雅儿东方万达店", userCode: "", loginName: "VCCR80004812", loginPassword: "88888888", status: "启用", remark: "0731开启（1店1码）", startAt: "2026-07-31 20:31:05", endAt: "2026-12-31 23:59:59", updatedAt: "2026-08-23 22:14:04", createdAt: "2026-07-31 20:31:05", reviewerPhone: "15818484353", reviewedAt: "", reviewStatus: "待审核" },
-      { id: "2557", activityCode: "NT_Y26NUSTORE_A_260801", activityName: "Y26 无人门店新客活动", storeCode: "80005201", storeName: "健雅儿海口国贸店", userCode: "U80005201", loginName: "VCCR80005201", loginPassword: "88888888", status: "禁用", remark: "测试门店暂不启用", startAt: "2026-08-01 00:00:00", endAt: "2026-10-31 23:59:59", updatedAt: "2026-08-24 10:18:16", createdAt: "2026-08-01 09:00:00", reviewerPhone: "15818484353", reviewedAt: "2026-08-01 11:30:00", reviewStatus: "审核通过" }
+      { id: "1641", name: "爱婴岛跨境买赠活动", code: "B_AYDKJMZ_V_260401", startAt: "2026-04-01", endAt: "2027-01-01", logisticsDeadlineDays: "", logisticsEndAt: "", type: "buyfree_cam", brand: "NL", intro: "", category: "buyfree_cam", privacyChannel: "elearning", workStart: "", workEnd: "", logisticsKeyword: "", drawKeyword: "", attachmentName: "活动说明.pdf" }
     ];
 
     const fsgStoreTypeNames = {
@@ -4722,143 +3322,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       { id: "RPT-20260728012", name: "1W06MB5_不一致.pdf", reportType: "检测报告", detectedBatch: "250526567", size: "1.8 MB", matched: false, operator: "系统", createdAt: "2026-07-28 09:39", updatedAt: "2026-07-28 09:39" },
       { id: "RPT-20260728013", name: "1W07CVN_不一致.pdf", reportType: "检测结果", detectedBatch: "250916805", size: "2.1 MB", matched: false, operator: "系统", createdAt: "2026-07-28 09:40", updatedAt: "2026-07-28 09:40" }
     ];
-
-    let bulkSmsTasks = [
-      {
-        taskNo: "SMS20260923001",
-        name: "9 月会员召回短信",
-        status: "Pending",
-        fileName: "会员召回名单-0923.csv",
-        totalCount: 10000,
-        validCount: 9860,
-        invalidCount: 88,
-        duplicateCount: 52,
-        pendingCount: 9860,
-        processingCount: 0,
-        acceptedCount: 0,
-        submitFailedCount: 0,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 0,
-        deliveredCount: 0,
-        deliveryFailedCount: 0,
-        cancelledCount: 0,
-        feeTotal: 0,
-        sendMode: "immediate",
-        scheduledTime: "2026-09-23 09:20",
-        creator: "活动运营",
-        createdAt: "2026-09-23 09:20",
-        content: "会员专属福利已上线，登录会员服务小程序即可查看本月权益，感谢您的支持。",
-        remark: "9 月会员召回第一批"
-      },
-      {
-        taskNo: "SMS20260922008",
-        name: "新客注册欢迎短信",
-        status: "Sending",
-        fileName: "新客注册名单-0922.xlsx",
-        totalCount: 160000,
-        validCount: 158400,
-        invalidCount: 1100,
-        duplicateCount: 500,
-        pendingCount: 142000,
-        processingCount: 1000,
-        acceptedCount: 154400,
-        submitFailedCount: 1000,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 154400,
-        deliveredCount: 0,
-        deliveryFailedCount: 0,
-        cancelledCount: 0,
-        feeTotal: 154400,
-        sendMode: "scheduled",
-        scheduledTime: "2026-09-22 09:00",
-        creator: "管理员",
-        createdAt: "2026-09-22 08:42",
-        content: "欢迎加入会员服务，点击小程序查看专属礼遇和活动信息。",
-        remark: ""
-      },
-      {
-        taskNo: "SMS20260921015",
-        name: "老客活动到期提醒",
-        status: "WaitingReport",
-        fileName: "老客活动名单-0921.csv",
-        totalCount: 450000,
-        validCount: 448200,
-        invalidCount: 1200,
-        duplicateCount: 600,
-        pendingCount: 0,
-        processingCount: 0,
-        acceptedCount: 448200,
-        submitFailedCount: 0,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 12000,
-        deliveredCount: 436200,
-        deliveryFailedCount: 0,
-        cancelledCount: 0,
-        feeTotal: 448200,
-        sendMode: "immediate",
-        scheduledTime: "2026-09-21 14:30",
-        creator: "活动运营",
-        createdAt: "2026-09-21 14:28",
-        content: "您参与的会员活动即将结束，请及时登录小程序查看并使用权益。",
-        remark: ""
-      },
-      {
-        taskNo: "SMS20260918006",
-        name: "补发：门店活动提醒",
-        status: "PartialFailed",
-        fileName: "门店活动补发名单.csv",
-        totalCount: 218200,
-        validCount: 217800,
-        invalidCount: 240,
-        duplicateCount: 160,
-        pendingCount: 0,
-        processingCount: 0,
-        acceptedCount: 213600,
-        submitFailedCount: 4200,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 0,
-        deliveredCount: 211300,
-        deliveryFailedCount: 2300,
-        cancelledCount: 0,
-        feeTotal: 213600,
-        sendMode: "scheduled",
-        scheduledTime: "2026-09-18 10:00",
-        creator: "活动运营",
-        createdAt: "2026-09-18 09:36",
-        content: "门店活动权益提醒：请在活动截止前完成礼品领取，逾期将无法补领。",
-        remark: "原任务 SMS20260916002 的失败号码补发"
-      },
-      {
-        taskNo: "SMS20260917003",
-        name: "会员服务升级通知",
-        status: "Completed",
-        fileName: "会员通知-0917.csv",
-        totalCount: 100000,
-        validCount: 98000,
-        invalidCount: 1200,
-        duplicateCount: 800,
-        pendingCount: 0,
-        processingCount: 0,
-        acceptedCount: 98000,
-        submitFailedCount: 0,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 0,
-        deliveredCount: 98000,
-        deliveryFailedCount: 0,
-        cancelledCount: 0,
-        feeTotal: 98000,
-        sendMode: "immediate",
-        scheduledTime: "2026-09-17 16:15",
-        creator: "管理员",
-        createdAt: "2026-09-17 16:12",
-        content: "会员服务已完成升级，进入小程序可体验更便捷的权益查询和礼品管理。",
-        remark: ""
-      }
-    ];
-    let currentBulkSmsTaskNo = bulkSmsTasks[0].taskNo;
-    let pendingBulkSmsStopTaskNo = null;
-    let bulkSmsImportReady = false;
-
     const selectedReportIds = new Set();
     let currentReportId = null;
 
@@ -5110,66 +3573,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       `).join("") || `<tr><td colspan="11"><div class="empty-state">暂无匹配活动</div></td></tr>`;
     }
 
-    function renderActivityConfigOptions() {
-      if (!$("#activitySelect")) return;
-      $("#activitySelect").innerHTML = activityManageItems.map(item => `
-        <option value="${reportSafe(item.id)}">${reportSafe(item.name)}（${reportSafe(item.code)}）</option>
-      `).join("");
-    }
-
-    function syncActivityConfigFromManage(id = currentActivityManageId) {
-      const item = activityManageItems.find(row => row.id === id) || activityManageItems[0];
-      if (!item) return;
-      currentActivityManageId = item.id;
-      renderActivityConfigOptions();
-      $("#activitySelect").value = item.id;
-      $("#activityConfigCode").textContent = item.code || "-";
-      $("#activityConfigTime").textContent = `${item.startAt || "-"} 至 ${item.endAt || "-"}`;
-      renderActivityTable();
-    }
-
-    function renderActivityRuleChannelOptions(item) {
-      const select = $("#activityRuleChannel");
-      if (!select) return;
-      const channels = item?.id === "6" ? newLearnerActivityRuleChannels : defaultActivityRuleChannels;
-      select.innerHTML = `<option value="">请选择</option>${channels.map(channel => `<option>${reportSafe(channel)}</option>`).join("")}`;
-    }
-
-    function renderActivityConfigPage(id = currentActivityManageId, tab = currentActivityConfigTab) {
-      const item = activityManageItems.find(row => row.id === id) || activityManageItems[0];
-      if (!item || !$("#activityConfigTitle")) return;
-      currentActivityManageId = item.id;
-      currentActivityConfigTab = tab;
-      $("#activityConfigTitle").textContent = `活动配置 - ${item.name}`;
-      $("#activityConfigMeta").textContent = `${item.code || "-"} · ${item.startAt || "-"} 至 ${item.endAt || "-"}`;
-      $("#activityConfigName").value = item.name || "";
-      $("#activityConfigCodeInput").value = item.code || "";
-      $("#activityConfigTypeInput").value = item.type || "";
-      $("#activityConfigBrandInput").value = item.brand || "";
-      $("#activityConfigPrivacyChannel").value = item.privacyChannel || "member";
-      $("#activityConfigTimeInput").value = `${item.startAt || "-"} 至 ${item.endAt || "-"}`;
-      $("#activityConfigShareTitle").value = item.name ? `${item.name}活动说明` : "";
-      $("#activityConfigH5Link").value = `https://campaign.friso.com.cn/activity/${item.code || ""}`;
-      $("#activityConfigMiniPath").value = `/pages/activity/detail/index?activityCode=${item.code || ""}`;
-      renderActivityRuleChannelOptions(item);
-      $$(".activity-config-tab").forEach(button => button.classList.toggle("active", button.dataset.activityConfigTab === currentActivityConfigTab));
-      $$(".activity-config-panel").forEach(panel => panel.classList.toggle("active", panel.dataset.activityConfigPanel === currentActivityConfigTab));
-    }
-
-    function openActivityConfigPage(id, tab = currentActivityConfigTab) {
-      renderActivityConfigPage(id, tab);
-      switchPage("activityConfig");
-      toast("已进入活动配置");
-    }
-
-    function applyInitialActivityContext() {
-      const params = new URLSearchParams(window.location.search);
-      const activityId = params.get("activityId");
-      if (activityId && activityManageItems.some(item => item.id === activityId)) {
-        currentActivityManageId = activityId;
-      }
-    }
-
     function fsgTypeTag(type) {
       const className = type === 0 ? "gray" : type === 1 ? "green" : type === 2 ? "amber" : "";
       const label = fsgStoreTypeNames[type] || `未识别类型 ${type}`;
@@ -5233,7 +3636,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
 
     function closeActivityManageModal() {
       $("#activityManageModal").classList.remove("show");
-      if (!$("#newUserAccountModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
+      if (!$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
     }
@@ -5269,182 +3672,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       renderActivityManageTable();
       closeActivityManageModal();
       toast("活动已保存");
-    }
-
-    function currentNewUserAccount() {
-      return newUserAccounts.find(item => item.id === currentNewUserAccountId) || newUserAccounts[0];
-    }
-
-    function newUserStatusTag(status) {
-      return status === "启用" ? `<span class="tag green">启用</span>` : `<span class="tag gray">禁用</span>`;
-    }
-
-    function newUserReviewStatusTag(status) {
-      if (status === "审核通过") return `<span class="tag green">审核通过</span>`;
-      if (status === "审核驳回") return `<span class="tag amber">审核驳回</span>`;
-      return `<span class="tag gray">待审核</span>`;
-    }
-
-    function dateTimeToInput(value) {
-      return String(value || "").replace(" ", "T").slice(0, 16);
-    }
-
-    function inputToDateTime(value) {
-      return value ? `${value.replace("T", " ")}:00` : "";
-    }
-
-    function filteredNewUserAccounts() {
-      const activityCode = $("#newUserActivityFilter")?.value || "";
-      const userName = $("#newUserNameFilter")?.value.trim().toLowerCase() || "";
-      const storeCode = $("#newUserStoreCodeFilter")?.value.trim().toLowerCase() || "";
-      const status = $("#newUserStatusFilter")?.value || "";
-      const reviewStatus = $("#newUserReviewStatusFilter")?.value || "";
-      const createdAt = $("#newUserCreatedAtFilter")?.value || "";
-      const startAt = $("#newUserStartAtFilter")?.value || "";
-      const endAt = $("#newUserEndAtFilter")?.value || "";
-      return newUserAccounts.filter(item => {
-        const userHit = !userName || [item.userCode, item.loginName, item.storeName].join(" ").toLowerCase().includes(userName);
-        const storeHit = !storeCode || String(item.storeCode).toLowerCase().includes(storeCode);
-        const createdHit = !createdAt || item.createdAt.startsWith(createdAt);
-        const startHit = !startAt || item.startAt.slice(0, 10) >= startAt;
-        const endHit = !endAt || item.endAt.slice(0, 10) <= endAt;
-        return (!activityCode || item.activityCode === activityCode)
-          && userHit
-          && storeHit
-          && (!status || item.status === status)
-          && (!reviewStatus || item.reviewStatus === reviewStatus)
-          && createdHit
-          && startHit
-          && endHit;
-      });
-    }
-
-    function renderNewUserAccountTable() {
-      if (!$("#newUserAccountTable")) return;
-      const rows = filteredNewUserAccounts();
-      $("#newUserAccountTable").innerHTML = rows.map(item => `
-        <tr>
-          <td>${reportSafe(item.id)}</td>
-          <td>${reportSafe(item.activityCode)}</td>
-          <td>${reportSafe(item.activityName)}</td>
-          <td>${reportSafe(item.storeCode)}</td>
-          <td>${reportSafe(item.storeName)}</td>
-          <td>${reportSafe(item.userCode || "-")}</td>
-          <td><strong>${reportSafe(item.loginName)}</strong></td>
-          <td>${reportSafe(item.loginPassword)}</td>
-          <td>${newUserStatusTag(item.status)}</td>
-          <td>${reportSafe(item.remark || "-")}</td>
-          <td>${reportSafe(item.startAt || "-")}</td>
-          <td>${reportSafe(item.endAt || "-")}</td>
-          <td>${reportSafe(item.updatedAt)}</td>
-          <td>${reportSafe(item.createdAt)}</td>
-          <td>${reportSafe(item.reviewerPhone || "-")}</td>
-          <td>${reportSafe(item.reviewedAt || "-")}</td>
-          <td>${newUserReviewStatusTag(item.reviewStatus)}</td>
-          <td>
-            <div class="activity-manage-ops">
-              <button class="activity-mini-btn teal" data-newuser-edit="${item.id}">编辑</button>
-              <button class="activity-mini-btn blue" data-newuser-disable="${item.id}">${item.status === "启用" ? "禁用" : "启用"}</button>
-              <button class="activity-mini-btn orange" data-newuser-reset="${item.id}">重置</button>
-            </div>
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="18"><div class="empty-state">暂无匹配新客无人账号</div></td></tr>`;
-      $("#newUserAccountPageInfo").textContent = `共 ${rows.length || 0} 条，10 条/页`;
-    }
-
-    function openNewUserAccountModal(id) {
-      currentNewUserAccountId = id;
-      const item = currentNewUserAccount();
-      $("#newUserAccountModalTitle").textContent = `编辑有效时间 - ${item.loginName}`;
-      $("#newUserAccountLoginName").value = item.loginName;
-      $("#newUserAccountStoreCode").value = item.storeCode;
-      $("#newUserAccountStoreName").value = item.storeName;
-      $("#newUserAccountStartAt").value = dateTimeToInput(item.startAt);
-      $("#newUserAccountEndAt").value = dateTimeToInput(item.endAt);
-      $("#newUserAccountStatus").value = item.status;
-      $("#newUserAccountReviewStatus").value = item.reviewStatus;
-      $("#newUserAccountRemark").value = item.remark || "";
-      $("#modalBackdrop").classList.add("show");
-      $("#newUserAccountModal").classList.add("show");
-    }
-
-    function closeNewUserAccountModal() {
-      $("#newUserAccountModal").classList.remove("show");
-      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
-        $("#modalBackdrop").classList.remove("show");
-      }
-    }
-
-    function saveNewUserAccountForm() {
-      const item = currentNewUserAccount();
-      const startAt = inputToDateTime($("#newUserAccountStartAt").value);
-      const endAt = inputToDateTime($("#newUserAccountEndAt").value);
-      if (!startAt || !endAt) {
-        toast("请填写开始时间和结束时间");
-        return;
-      }
-      if (startAt > endAt) {
-        toast("结束时间不能早于开始时间");
-        return;
-      }
-      item.startAt = startAt;
-      item.endAt = endAt;
-      item.updatedAt = reportNow();
-      renderNewUserAccountTable();
-      closeNewUserAccountModal();
-      toast("有效时间已保存");
-    }
-
-    function resetNewUserAccountFilters() {
-      $("#newUserActivityFilter").value = "";
-      $("#newUserNameFilter").value = "";
-      $("#newUserStoreCodeFilter").value = "";
-      $("#newUserStatusFilter").value = "";
-      $("#newUserReviewStatusFilter").value = "";
-      $("#newUserCreatedAtFilter").value = "";
-      $("#newUserStartAtFilter").value = "";
-      $("#newUserEndAtFilter").value = "";
-      renderNewUserAccountTable();
-    }
-
-    function csvCell(value) {
-      const text = String(value ?? "");
-      return `"${text.replace(/"/g, '""')}"`;
-    }
-
-    function exportNewUserAccounts() {
-      const headers = ["Id", "活动code", "活动名称", "门店code", "门店名称", "用户code", "登录名称", "登录密码", "状态", "备注", "开始时间", "结束时间", "更新时间", "创建时间", "审核手机号", "审核时间", "审核状态"];
-      const rows = filteredNewUserAccounts().map(item => [
-        item.id,
-        item.activityCode,
-        item.activityName,
-        item.storeCode,
-        item.storeName,
-        item.userCode,
-        item.loginName,
-        item.loginPassword,
-        item.status,
-        item.remark,
-        item.startAt,
-        item.endAt,
-        item.updatedAt,
-        item.createdAt,
-        item.reviewerPhone,
-        item.reviewedAt,
-        item.reviewStatus
-      ]);
-      const csv = [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\n");
-      const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "新客无人账号管理.csv";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      toast(`已导出 ${rows.length} 条账号，包含开始时间、结束时间`);
     }
 
     function privacyTypeText(type) {
@@ -5599,7 +3826,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
 
     function closePrivacyModal() {
       $("#privacyModal").classList.remove("show");
-      if (!$("#activityManageModal").classList.contains("show") && !$("#newUserAccountModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
+      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
     }
@@ -5625,7 +3852,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     function closePrivacyPublishConfirm() {
       $("#privacyPublishConfirmModal").classList.remove("show");
       pendingPrivacyPublishId = null;
-      if (!$("#activityManageModal").classList.contains("show") && !$("#newUserAccountModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
+      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
     }
@@ -5660,7 +3887,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
 
     function closePrivacyHistoryModal() {
       $("#privacyHistoryModal").classList.remove("show");
-      if (!$("#activityManageModal").classList.contains("show") && !$("#newUserAccountModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
+      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#overrideModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
     }
@@ -5898,7 +4125,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     function closeReportPreview() {
       $("#reportPdfFrame").src = "about:blank";
       $("#reportPdfModal").classList.remove("show");
-      if (!$("#activityManageModal").classList.contains("show") && !$("#newUserAccountModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show")) {
+      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#overrideModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
     }
@@ -6098,518 +4325,35 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       }
     }
 
-    function bulkSmsNumber(value) {
-      return Number(value || 0).toLocaleString("en-US");
-    }
-
-    function bulkSmsStatusText(status) {
-      return {
-        Importing: "导入中",
-        ImportFailed: "导入失败",
-        Draft: "草稿",
-        Pending: "待发送",
-        Sending: "发送中",
-        WaitingReport: "等待回执",
-        Completed: "已完成",
-        PartialFailed: "部分失败",
-        Failed: "发送失败",
-        Cancelled: "已停止"
-      }[status] || status;
-    }
-
-    function bulkSmsStatusTag(status) {
-      const className = {
-        Importing: "amber",
-        ImportFailed: "red",
-        Draft: "gray",
-        Pending: "",
-        Sending: "violet",
-        WaitingReport: "amber",
-        Completed: "green",
-        PartialFailed: "red",
-        Failed: "red",
-        Cancelled: "gray"
-      }[status] || "";
-      return `<span class="tag ${className}">${bulkSmsStatusText(status)}</span>`;
-    }
-
-    function bulkSmsSendModeText(mode) {
-      return mode === "scheduled" ? "定时发送" : "立即发送";
-    }
-
-    function bulkSmsProgress(task) {
-      const total = task.validCount || 1;
-      const completed = task.acceptedCount + task.cancelledCount;
-      return Math.min(100, Math.round(completed / total * 100));
-    }
-
-    function filteredBulkSmsTasks() {
-      const keyword = $("#bulkSmsKeyword")?.value.trim().toLowerCase() || "";
-      const creator = $("#bulkSmsCreatorFilter")?.value || "";
-      const status = $("#bulkSmsStatusFilter")?.value || "";
-      const createdAfter = $("#bulkSmsCreatedAfter")?.value || "";
-      const scheduledAfter = $("#bulkSmsScheduledAfter")?.value || "";
-      return bulkSmsTasks.filter(task => {
-        const keywordHit = !keyword || [task.taskNo, task.name, task.fileName].join(" ").toLowerCase().includes(keyword);
-        const creatorHit = !creator || task.creator === creator;
-        const statusHit = !status || task.status === status;
-        const createdHit = !createdAfter || task.createdAt.slice(0, 10) >= createdAfter;
-        const scheduledHit = !scheduledAfter || task.scheduledTime.slice(0, 10) >= scheduledAfter;
-        return keywordHit && creatorHit && statusHit && createdHit && scheduledHit;
-      });
-    }
-
-    function renderBulkSmsSummary() {
-      if (!$("#bulkSmsPendingTaskCount")) return;
-      const pendingTasks = bulkSmsTasks.filter(task => ["Pending", "Draft"].includes(task.status)).length;
-      const runningTasks = bulkSmsTasks.filter(task => ["Sending", "WaitingReport"].includes(task.status)).length;
-      const acceptedToday = bulkSmsTasks
-        .filter(task => task.createdAt.startsWith("2026-09-23"))
-        .reduce((sum, task) => sum + task.acceptedCount, 0);
-      const attention = bulkSmsTasks.reduce((sum, task) => sum + task.submitFailedCount + task.timeoutUnknownCount + task.deliveryFailedCount, 0);
-      $("#bulkSmsPendingTaskCount").textContent = bulkSmsNumber(pendingTasks);
-      $("#bulkSmsRunningTaskCount").textContent = bulkSmsNumber(runningTasks);
-      $("#bulkSmsAcceptedToday").textContent = bulkSmsNumber(acceptedToday);
-      $("#bulkSmsAttentionCount").textContent = bulkSmsNumber(attention);
-    }
-
-    function renderBulkSmsTable() {
-      if (!$("#bulkSmsTable")) return;
-      const rows = filteredBulkSmsTasks();
-      $("#bulkSmsTable").innerHTML = rows.map(task => {
-        const progress = bulkSmsProgress(task);
-        const canStop = task.pendingCount > 0;
-        return `
-          <tr>
-            <td>
-              <div class="bulk-sms-task-cell">
-                <strong>${reportSafe(task.name)}</strong>
-                <span class="bulk-sms-task-no">${reportSafe(task.taskNo)}</span>
-              </div>
-            </td>
-            <td>${bulkSmsStatusTag(task.status)}</td>
-            <td>
-              <div class="bulk-sms-file-cell">
-                <strong title="${reportSafe(task.fileName)}">${reportSafe(task.fileName)}</strong>
-                <span>原始 ${bulkSmsNumber(task.totalCount)} 行 · 有效去重 ${bulkSmsNumber(task.validCount)}</span>
-                <span>无效 ${bulkSmsNumber(task.invalidCount)} · 重复 ${bulkSmsNumber(task.duplicateCount)}</span>
-                <div class="bulk-sms-progress"><span style="width:${progress}%"></span></div>
-                <div class="bulk-sms-progress-text"><span>发送处理进度</span><span>${progress}%</span></div>
-              </div>
-            </td>
-            <td>
-              <div class="bulk-sms-result-counts">
-                <span>受理 <strong>${bulkSmsNumber(task.acceptedCount)}</strong> · 待回执 <strong>${bulkSmsNumber(task.waitingReportCount)}</strong></span>
-                <span>送达成功 <strong>${bulkSmsNumber(task.deliveredCount)}</strong> · 失败 <strong>${bulkSmsNumber(task.deliveryFailedCount)}</strong></span>
-                <span>提交失败 <strong>${bulkSmsNumber(task.submitFailedCount)}</strong> · 未知 <strong>${bulkSmsNumber(task.timeoutUnknownCount)}</strong></span>
-              </div>
-            </td>
-            <td>
-              <div class="bulk-sms-counts">
-                <strong>${bulkSmsSendModeText(task.sendMode)}</strong>
-                <span>${reportSafe(task.scheduledTime)}</span>
-                <span>计费 ${bulkSmsNumber(task.feeTotal)} 条</span>
-              </div>
-            </td>
-            <td>
-              <div class="bulk-sms-counts">
-                <strong>${reportSafe(task.creator)}</strong>
-                <span>${reportSafe(task.createdAt)}</span>
-              </div>
-            </td>
-            <td>
-              <div class="op">
-                <button class="link-btn" data-bulk-sms-detail="${task.taskNo}">${iconUse("i-eye")}详情</button>
-                ${canStop ? `<button class="link-btn" data-bulk-sms-stop="${task.taskNo}">${iconUse("i-stop")}停止</button>` : ""}
-                <button class="link-btn" data-bulk-sms-export="${task.taskNo}">${iconUse("i-download")}导出</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join("") || `<tr><td colspan="7"><div class="empty-state">暂无匹配批量短信任务</div></td></tr>`;
-      renderBulkSmsSummary();
-    }
-
-    function resetBulkSmsCreateModal() {
-      bulkSmsImportReady = false;
-      $("#bulkSmsCreateStep1").hidden = false;
-      $("#bulkSmsCreateStep2").hidden = true;
-      $("#bulkSmsUploadBox").hidden = false;
-      $("#bulkSmsFileReady").hidden = true;
-      $("#bulkSmsImportStatus").hidden = true;
-      $("#bulkSmsImportResult").hidden = true;
-      $("#bulkSmsStepUpload").classList.add("active");
-      $("#bulkSmsStepUpload").classList.remove("done");
-      $("#bulkSmsStepConfirm").classList.remove("active");
-      $("#nextBulkSmsStepBtn").hidden = false;
-      $("#backBulkSmsStepBtn").hidden = true;
-      $("#saveBulkSmsDraftBtn").hidden = true;
-      $("#confirmBulkSmsBtn").hidden = true;
-      $("#bulkSmsTaskNameInput").value = "";
-      $("#bulkSmsTaskFileReadonly").value = "";
-      $("#bulkSmsContentInput").value = "";
-      $("#bulkSmsContentCount").textContent = "0 / 1000";
-      $("#bulkSmsRemarkInput").value = "";
-      $("input[name='bulkSmsSendMode'][value='immediate']").checked = true;
-      $("#bulkSmsScheduleField").hidden = true;
-      $("#bulkSmsConfirmMode").textContent = "立即发送";
-      $("#bulkSmsConfirmSchedule").textContent = "确认后排队";
-      $("#bulkSmsFileInput").value = "";
-    }
-
-    function openBulkSmsCreateModal() {
-      resetBulkSmsCreateModal();
-      $("#modalBackdrop").classList.add("show");
-      $("#bulkSmsCreateModal").classList.add("show");
-    }
-
-    function closeBulkSmsCreateModal() {
-      $("#bulkSmsCreateModal").classList.remove("show");
-      if (!$("#bulkSmsDetailModal").classList.contains("show") && !$("#bulkSmsStopModal").classList.contains("show")) {
-        $("#modalBackdrop").classList.remove("show");
-      }
-    }
-
-    function showBulkSmsCreateStep(step) {
-      const first = step === 1;
-      $("#bulkSmsCreateStep1").hidden = !first;
-      $("#bulkSmsCreateStep2").hidden = first;
-      $("#bulkSmsStepUpload").classList.toggle("active", first);
-      $("#bulkSmsStepUpload").classList.toggle("done", !first);
-      $("#bulkSmsStepConfirm").classList.toggle("active", !first);
-      $("#nextBulkSmsStepBtn").hidden = !first;
-      $("#backBulkSmsStepBtn").hidden = first;
-      $("#saveBulkSmsDraftBtn").hidden = first;
-      $("#confirmBulkSmsBtn").hidden = first;
-      if (!first) {
-        $("#bulkSmsTaskFileReadonly").value = $("#bulkSmsFileName").textContent;
-        $("#bulkSmsConfirmValidCount").textContent = bulkSmsNumber(Number($("#bulkSmsImportValid").textContent.replace(/,/g, "")));
-        updateBulkSmsCreateSummary();
-      }
-    }
-
-    function updateBulkSmsCreateSummary() {
-      const mode = document.querySelector("input[name='bulkSmsSendMode']:checked")?.value || "immediate";
-      $("#bulkSmsConfirmMode").textContent = bulkSmsSendModeText(mode);
-      $("#bulkSmsConfirmSchedule").textContent = mode === "scheduled"
-        ? ($("#bulkSmsScheduleInput").value.replace("T", " ") || "请选择时间")
-        : "确认后排队";
-    }
-
-    function applyBulkSmsImportResult() {
-      $("#bulkSmsImportResult").hidden = false;
-      $("#bulkSmsImportTotal").textContent = "10,000";
-      $("#bulkSmsImportValid").textContent = "9,860";
-      $("#bulkSmsImportInvalid").textContent = "88";
-      $("#bulkSmsImportDuplicate").textContent = "52";
-      $("#bulkSmsPreviewTable").innerHTML = [
-        ["2", "138****1234", "有效", "格式正确，保留首条"],
-        ["3", "139****5678", "有效", "格式正确，保留首条"],
-        ["4", "186****9012", "重复", "与第 18 行重复"],
-        ["5", "177****3456", "无效", "号码格式不符合规则"],
-        ["6", "158****7890", "有效", "格式正确，保留首条"],
-        ["7", "130****2345", "有效", "格式正确，保留首条"]
-      ].map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2] === "有效" ? `<span class="tag green">${row[2]}</span>` : row[2] === "重复" ? `<span class="tag amber">${row[2]}</span>` : `<span class="tag red">${row[2]}</span>`}</td><td>${row[3]}</td></tr>`).join("");
-    }
-
-    function startBulkSmsImport(fileName) {
-      const safeName = fileName || "会员召回名单-示例.csv";
-      const ext = safeName.split(".").pop().toUpperCase();
-      bulkSmsImportReady = false;
-      $("#bulkSmsUploadBox").hidden = true;
-      $("#bulkSmsFileReady").hidden = false;
-      $("#bulkSmsFileExt").textContent = ext;
-      $("#bulkSmsFileName").textContent = safeName;
-      $("#bulkSmsFileMeta").textContent = "文件已上传，正在提交异步解析";
-      $("#bulkSmsImportStatus").hidden = false;
-      $("#bulkSmsImportResult").hidden = true;
-      $("#bulkSmsImportStatusTitle").textContent = "正在解析文件";
-      $("#bulkSmsImportProgressText").textContent = "12%";
-      $("#bulkSmsImportProgressBar").style.width = "12%";
-      $("#bulkSmsImportProgressDetail").textContent = "已提交导入任务，正在读取文件";
-      window.setTimeout(() => {
-        $("#bulkSmsImportProgressText").textContent = "68%";
-        $("#bulkSmsImportProgressBar").style.width = "68%";
-        $("#bulkSmsImportProgressDetail").textContent = "已处理 6,800 / 10,000 行";
-      }, 360);
-      window.setTimeout(() => {
-        bulkSmsImportReady = true;
-        $("#bulkSmsImportStatusTitle").textContent = "解析完成";
-        $("#bulkSmsImportProgressText").textContent = "100%";
-        $("#bulkSmsImportProgressBar").style.width = "100%";
-        $("#bulkSmsImportProgressDetail").textContent = "已完成校验、去重和批量入库";
-        $("#bulkSmsFileMeta").textContent = "解析完成 · 可进入下一步填写任务";
-        applyBulkSmsImportResult();
-        toast("名单解析完成");
-      }, 760);
-    }
-
-    function bulkSmsImportStats() {
-      return {
-        totalCount: Number($("#bulkSmsImportTotal").textContent.replace(/,/g, "")) || 10000,
-        validCount: Number($("#bulkSmsImportValid").textContent.replace(/,/g, "")) || 9860,
-        invalidCount: Number($("#bulkSmsImportInvalid").textContent.replace(/,/g, "")) || 88,
-        duplicateCount: Number($("#bulkSmsImportDuplicate").textContent.replace(/,/g, "")) || 52
-      };
-    }
-
-    function newBulkSmsTaskFromForm(status) {
-      const stats = bulkSmsImportStats();
-      const mode = document.querySelector("input[name='bulkSmsSendMode']:checked")?.value || "immediate";
-      const schedule = mode === "scheduled"
-        ? ($("#bulkSmsScheduleInput").value.replace("T", " ") || reportNow())
-        : reportNow();
-      const suffix = String(Date.now()).slice(-5);
-      return {
-        taskNo: `SMS${reportNow().slice(0, 10).replace(/-/g, "")}${suffix}`,
-        name: $("#bulkSmsTaskNameInput").value.trim() || "未命名短信任务",
-        status,
-        fileName: $("#bulkSmsFileName").textContent,
-        ...stats,
-        pendingCount: status === "Pending" ? stats.validCount : 0,
-        processingCount: 0,
-        acceptedCount: 0,
-        submitFailedCount: 0,
-        timeoutUnknownCount: 0,
-        waitingReportCount: 0,
-        deliveredCount: 0,
-        deliveryFailedCount: 0,
-        cancelledCount: 0,
-        feeTotal: 0,
-        sendMode: mode,
-        scheduledTime: schedule,
-        creator: "活动运营",
-        createdAt: reportNow(),
-        content: $("#bulkSmsContentInput").value.trim() || "待补充短信业务文案",
-        remark: $("#bulkSmsRemarkInput").value.trim()
-      };
-    }
-
-    function saveBulkSmsDraft() {
-      if (!bulkSmsImportReady) {
-        toast("请先完成名单解析");
-        return;
-      }
-      const task = newBulkSmsTaskFromForm("Draft");
-      bulkSmsTasks.unshift(task);
-      renderBulkSmsTable();
-      closeBulkSmsCreateModal();
-      toast("短信任务草稿已保存");
-    }
-
-    function confirmBulkSmsCreate() {
-      if (!bulkSmsImportReady) {
-        toast("请先完成名单解析");
-        return;
-      }
-      const name = $("#bulkSmsTaskNameInput").value.trim();
-      const content = $("#bulkSmsContentInput").value.trim();
-      const mode = document.querySelector("input[name='bulkSmsSendMode']:checked")?.value || "immediate";
-      if (!name) {
-        toast("请输入任务名称");
-        $("#bulkSmsTaskNameInput").focus();
-        return;
-      }
-      if (!content) {
-        toast("请输入短信业务文案");
-        $("#bulkSmsContentInput").focus();
-        return;
-      }
-      if (/^【[^】]+】/.test(content)) {
-        toast("文案开头不能包含短信签名");
-        $("#bulkSmsContentInput").focus();
-        return;
-      }
-      if (mode === "scheduled" && !$("#bulkSmsScheduleInput").value) {
-        toast("请选择计划发送时间");
-        return;
-      }
-      const task = newBulkSmsTaskFromForm("Pending");
-      bulkSmsTasks.unshift(task);
-      renderBulkSmsTable();
-      closeBulkSmsCreateModal();
-      toast("任务已确认，进入待发送队列");
-    }
-
-    function bulkSmsDetailPhoneRows(task) {
-      if (task.status === "Completed") {
-        return [
-          ["138****1234", "有效", "001", "平台已受理", "送达成功", "DELIVRD"],
-          ["139****5678", "有效", "001", "平台已受理", "送达成功", "DELIVRD"],
-          ["186****9012", "有效", "002", "平台已受理", "送达成功", "DELIVRD"],
-          ["177****3456", "有效", "002", "平台已受理", "送达成功", "DELIVRD"]
-        ];
-      }
-      if (task.status === "PartialFailed") {
-        return [
-          ["138****1234", "有效", "001", "平台已受理", "送达成功", "DELIVRD"],
-          ["139****5678", "有效", "001", "平台已受理", "送达失败", "UNDELIV"],
-          ["186****9012", "有效", "002", "提交失败", "-", "ERR_403"],
-          ["177****3456", "有效", "002", "平台已受理", "送达成功", "DELIVRD"]
-        ];
-      }
-      if (task.status === "Pending" || task.status === "Draft" || task.status === "Cancelled") {
-        return [
-          ["138****1234", "有效", "-", "待发送", "-", "-"],
-          ["139****5678", "有效", "-", "待发送", "-", "-"],
-          ["186****9012", "有效", "-", "待发送", "-", "-"],
-          ["177****3456", "重复", "-", "不发送", "-", "-"]
-        ];
-      }
-      return [
-        ["138****1234", "有效", "001", "平台已受理", task.waitingReportCount ? "等待回执" : "送达成功", task.waitingReportCount ? "-" : "DELIVRD"],
-        ["139****5678", "有效", "001", "平台已受理", task.waitingReportCount ? "等待回执" : "送达成功", task.waitingReportCount ? "-" : "DELIVRD"],
-        ["186****9012", "有效", "002", "平台已受理", task.waitingReportCount ? "等待回执" : "送达成功", task.waitingReportCount ? "-" : "DELIVRD"],
-        ["177****3456", "有效", "002", "处理中", "-", "-"]
-      ];
-    }
-
-    function renderBulkSmsDetail(task) {
-      $("#bulkSmsDetailName").textContent = task.name;
-      $("#bulkSmsDetailNo").textContent = `${task.taskNo} · ${task.creator}创建于 ${task.createdAt}`;
-      $("#bulkSmsDetailStatus").innerHTML = bulkSmsStatusTag(task.status);
-      $("#bulkSmsDetailStats").innerHTML = [
-        ["有效去重", task.validCount],
-        ["平台已受理", task.acceptedCount],
-        ["等待回执", task.waitingReportCount],
-        ["送达成功", task.deliveredCount],
-        ["送达失败", task.deliveryFailedCount],
-        ["计费数 fee", task.feeTotal]
-      ].map(item => `<div class="bulk-sms-detail-stat"><span>${item[0]}</span><strong>${bulkSmsNumber(item[1])}</strong></div>`).join("");
-      $("#bulkSmsDetailMeta").innerHTML = [
-        ["来源文件", task.fileName],
-        ["发送方式", bulkSmsSendModeText(task.sendMode)],
-        ["计划发送时间", task.scheduledTime],
-        ["备注", task.remark || "-"]
-      ].map(item => `<div><span>${item[0]}</span><strong>${reportSafe(item[1])}</strong></div>`).join("");
-      $("#bulkSmsDetailContent").textContent = task.content;
-      $("#bulkSmsPhoneTable").innerHTML = bulkSmsDetailPhoneRows(task).map(row => `
-        <tr>
-          <td><strong>${row[0]}</strong></td>
-          <td>${row[1] === "重复" ? `<span class="tag amber">${row[1]}</span>` : `<span class="tag green">${row[1]}</span>`}</td>
-          <td>${row[2]}</td>
-          <td>${row[3] === "提交失败" ? `<span class="tag red">${row[3]}</span>` : row[3] === "待发送" ? `<span class="tag gray">${row[3]}</span>` : row[3]}</td>
-          <td>${row[4] === "送达成功" ? `<span class="tag green">${row[4]}</span>` : row[4] === "送达失败" ? `<span class="tag red">${row[4]}</span>` : row[4] === "等待回执" ? `<span class="tag amber">${row[4]}</span>` : row[4]}</td>
-          <td>${row[5]}</td>
-        </tr>
-      `).join("");
-      const batchRows = [
-        ["001", `${task.taskNo}-001`, "md_6e2a****", Math.min(1000, task.validCount), task.acceptedCount ? "stateCode=0" : "-", task.feeTotal ? `${bulkSmsNumber(Math.min(1000, task.feeTotal))} · 09-21 14:32` : "-"],
-        ["002", `${task.taskNo}-002`, "md_7a9c****", Math.min(1000, Math.max(task.validCount - 1000, 0)), task.acceptedCount ? "stateCode=0" : "-", task.feeTotal > 1000 ? `${bulkSmsNumber(Math.min(1000, task.feeTotal - 1000))} · 09-21 14:33` : "-"]
-      ];
-      $("#bulkSmsBatchTable").innerHTML = batchRows.map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${bulkSmsNumber(row[3])}</td><td>${row[4] === "stateCode=0" ? `<span class="tag green">${row[4]}</span>` : row[4]}</td><td>${row[5]}</td></tr>`).join("");
-      $("#stopBulkSmsDetailBtn").disabled = task.pendingCount <= 0;
-    }
-
-    function openBulkSmsDetail(taskNo) {
-      const task = bulkSmsTasks.find(item => item.taskNo === taskNo);
-      if (!task) return;
-      currentBulkSmsTaskNo = taskNo;
-      renderBulkSmsDetail(task);
-      $("#modalBackdrop").classList.add("show");
-      $("#bulkSmsDetailModal").classList.add("show");
-    }
-
-    function closeBulkSmsDetail() {
-      $("#bulkSmsDetailModal").classList.remove("show");
-      if (!$("#bulkSmsCreateModal").classList.contains("show") && !$("#bulkSmsStopModal").classList.contains("show")) {
-        $("#modalBackdrop").classList.remove("show");
-      }
-    }
-
-    function openBulkSmsStop(taskNo) {
-      const task = bulkSmsTasks.find(item => item.taskNo === taskNo);
-      if (!task || task.pendingCount <= 0) {
-        toast("当前任务没有尚未提交的号码");
-        return;
-      }
-      pendingBulkSmsStopTaskNo = taskNo;
-      $("#bulkSmsStopMessage").innerHTML = `确认停止 <strong>${reportSafe(task.name)}</strong> 的剩余发送吗？当前还有 <strong>${bulkSmsNumber(task.pendingCount)}</strong> 个号码未提交给摩道云。已领取、已提交和已收到回执的号码不受影响。`;
-      $("#modalBackdrop").classList.add("show");
-      $("#bulkSmsStopModal").classList.add("show");
-    }
-
-    function closeBulkSmsStop() {
-      $("#bulkSmsStopModal").classList.remove("show");
-      pendingBulkSmsStopTaskNo = null;
-      if (!$("#bulkSmsCreateModal").classList.contains("show") && !$("#bulkSmsDetailModal").classList.contains("show")) {
-        $("#modalBackdrop").classList.remove("show");
-      }
-    }
-
-    function confirmBulkSmsStop() {
-      const task = bulkSmsTasks.find(item => item.taskNo === pendingBulkSmsStopTaskNo);
-      if (!task) return;
-      task.cancelledCount += task.pendingCount;
-      task.pendingCount = 0;
-      task.status = task.acceptedCount || task.waitingReportCount || task.deliveredCount
-        ? "PartialFailed"
-        : "Cancelled";
-      renderBulkSmsTable();
-      if ($("#bulkSmsDetailModal").classList.contains("show")) renderBulkSmsDetail(task);
-      closeBulkSmsStop();
-      toast(`已停止 ${bulkSmsNumber(task.cancelledCount)} 个剩余号码`);
-    }
-
-    function exportBulkSmsResult(task, label = "异常号码") {
-      const count = label === "导入无效号码"
-        ? task.invalidCount
-        : label === "导入重复号码"
-          ? task.duplicateCount
-          : task.submitFailedCount + task.timeoutUnknownCount + task.deliveryFailedCount;
-      toast(`已生成 UTF-8 BOM CSV：${label} ${bulkSmsNumber(count)} 条`);
-    }
-
     function initialPageFromUrl() {
       const allowedPages = new Set(["aiQuery","crossBorder","receipts", "bdQuota", "library", "activity", "activityManage", "fsgStores", "banner", "privacy", "privacyRecords", "reports", "reportLogs"]);
       const params = new URLSearchParams(window.location.search);
       const queryPage = params.get("menu") || params.get("nav") || params.get("page");
       const hashPage = window.location.hash.replace(/^#/, "");
-      return allowedPages.has(queryPage) ? queryPage : allowedPages.has(hashPage) ? hashPage : "fsgStores";
-    }
-
-    function syncPageUrl(name) {
-      const params = new URLSearchParams(window.location.search);
-      params.set("nav", name);
-      if (params.has("menu")) params.set("menu", name);
-      params.delete("page");
-      if (["activity", "activityConfig"].includes(name)) {
-        params.set("activityId", currentActivityManageId);
-      } else {
-        params.delete("activityId");
-      }
-      const query = params.toString();
-      const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}`;
-      window.history.replaceState(null, "", nextUrl);
+      return allowedPages.has(queryPage) ? queryPage : allowedPages.has(hashPage) ? hashPage : "privacy";
     }
 
     function switchPage(name) {
       $$(".page").forEach(page => page.classList.remove("active"));
       $(`#${name}Page`).classList.add("active");
-      syncPageUrl(name);
       const navGroups = { giftCenter: ["library", "activity"], reports: ["reports", "reportLogs"], privacy: ["privacy", "privacyRecords"] };
-      const navAliases = { activityConfig: "activityManage" };
       $$("[data-nav]").forEach(nav => {
         const groupPages = navGroups[nav.dataset.navGroup] || [];
-        const activeName = navAliases[name] || name;
         const isPrimary = nav.classList.contains("nav-primary");
-        const primaryHit = isPrimary && (nav.dataset.nav === activeName || groupPages.includes(activeName));
-        const childHit = !isPrimary && nav.dataset.nav === activeName;
+        const primaryHit = isPrimary && (nav.dataset.nav === name || groupPages.includes(name));
+        const childHit = !isPrimary && nav.dataset.nav === name;
         nav.classList.toggle("active", primaryHit || childHit);
       });
-      const titles = { aiQuery: "AI扫码识别查询", crossBorder: "跨境订单录入管理", bdQuota: "BD渠道妈妈粉月度配额管理", receipts: "小票识别管理", library: "礼品库", activity: "活动礼品配置", activityManage: "活动管理", giftBinding: "活动绑定赠品管理", fsgStores: "FSG门店查询", banner: "会员服务轮播图管理", privacy: "隐私条款维护", privacyRecords: "隐私条款记录", reports: "质检报告管理", reportLogs: "操作记录" };
+      const titles = { aiQuery: "AI扫码识别查询", crossBorder: "跨境订单录入管理", bdQuota: "BD渠道妈妈粉月度配额管理", receipts: "小票识别管理", library: "礼品库", activity: "活动礼品配置", activityManage: "活动管理", giftBinding: "活动绑定赠品管理", firstAllocation: "首发量管理", fsgStores: "FSG门店查询", banner: "会员服务轮播图管理", privacy: "隐私条款维护", privacyRecords: "隐私条款记录", reports: "质检报告管理", reportLogs: "操作记录" };
       const breadcrumbPaths = { aiQuery: ["系统首页", "AI扫码识别查询"], crossBorder: ["系统首页", "跨境订单录入管理"],
         receipts: ["系统首页", "运营管理", "小票识别管理"],
         bdQuota: ["系统首页", "BD渠道妈妈粉月度配额管理"],
-        receipts: ["系统首页", "运营管理", "小票识别管理"],
         library: ["系统首页", "礼品中心", "礼品库"],
         activity: ["系统首页", "礼品中心", "活动礼品配置"],
         activityManage: ["系统首页", "活动管理"],
-        activityConfig: ["系统首页", "活动管理", "活动配置"],
-        newUserAccount: ["系统首页", "新客无人账号管理"],
         giftBinding: ["系统首页", "活动绑定赠品管理"],
+        firstAllocation: ["系统首页", "首发量管理"],
         fsgStores: ["系统首页", "FSG门店查询"],
-        bulkSms: ["系统首页", "批量短信任务"],
         banner: ["系统首页", "会员服务轮播图管理"],
         privacy: ["系统首页", "隐私条款管理", "隐私条款维护"],
         privacyRecords: ["系统首页", "隐私条款管理", "隐私条款记录"],
@@ -6618,7 +4362,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       };
       const path = breadcrumbPaths[name] || breadcrumbPaths.library;
       $("#breadcrumb").innerHTML = `${path.slice(0, -1).join(" / ")} / <strong id="pageTitle">${path[path.length - 1]}</strong>`;
-      const isReportArea = ["aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
+      const isReportArea = ["aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
       $(".workspace").classList.toggle("reports-mode", isReportArea);
       if (isReportArea) {
         $("#previewSeg").style.display = "none";
@@ -6651,7 +4395,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         glyph: "新",
         bg: "#e8f2ff"
       };
-      $("#drawerTitle").textContent = gift ? "编辑礼品" : "新增礼品";
+      $("#drawerTitle").textContent = gift ? "编辑礼品" : "同步礼品";
       $("#formCode").value = selectedGift.code;
       $("#formName").value = selectedGift.name;
       $("#formType").value = selectedGift.type;
@@ -6691,7 +4435,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     }
 
     function closeOverrideModal() {
-      if (!$("#activityManageModal").classList.contains("show") && !$("#newUserAccountModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
+      if (!$("#activityManageModal").classList.contains("show") && !$("#privacyModal").classList.contains("show") && !$("#privacyPublishConfirmModal").classList.contains("show") && !$("#privacyHistoryModal").classList.contains("show") && !$("#reportPdfModal").classList.contains("show")) {
         $("#modalBackdrop").classList.remove("show");
       }
       $("#overrideModal").classList.remove("show");
@@ -6721,42 +4465,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     }
 
     document.addEventListener("click", (event) => {
-      const newUserAccountAction = event.target.closest("[data-newuser-edit],[data-newuser-disable],[data-newuser-reset]");
-      if (newUserAccountAction) {
-        const id = newUserAccountAction.dataset.newuserEdit || newUserAccountAction.dataset.newuserDisable || newUserAccountAction.dataset.newuserReset;
-        const item = newUserAccounts.find(row => row.id === id);
-        if (!item) return;
-        currentNewUserAccountId = id;
-        if (newUserAccountAction.dataset.newuserEdit) {
-          openNewUserAccountModal(id);
-        } else if (newUserAccountAction.dataset.newuserDisable) {
-          item.status = item.status === "启用" ? "禁用" : "启用";
-          item.updatedAt = reportNow();
-          renderNewUserAccountTable();
-          toast(item.status === "启用" ? "账号已启用" : "账号已禁用");
-        } else if (newUserAccountAction.dataset.newuserReset) {
-          item.loginPassword = "88888888";
-          item.updatedAt = reportNow();
-          renderNewUserAccountTable();
-          toast("登录密码已重置为默认密码");
-        }
-        return;
-      }
-
-      const bulkSmsAction = event.target.closest("[data-bulk-sms-detail],[data-bulk-sms-stop],[data-bulk-sms-export]");
-      if (bulkSmsAction) {
-        const taskNo = bulkSmsAction.dataset.bulkSmsDetail || bulkSmsAction.dataset.bulkSmsStop || bulkSmsAction.dataset.bulkSmsExport;
-        const task = bulkSmsTasks.find(item => item.taskNo === taskNo);
-        if (bulkSmsAction.dataset.bulkSmsDetail) {
-          openBulkSmsDetail(taskNo);
-        } else if (bulkSmsAction.dataset.bulkSmsStop) {
-          openBulkSmsStop(taskNo);
-        } else if (task) {
-          exportBulkSmsResult(task);
-        }
-        return;
-      }
-
       const activityManageAction = event.target.closest("[data-activitymanage-edit],[data-activitymanage-config],[data-activitymanage-bind]");
       if (activityManageAction) {
         const id = activityManageAction.dataset.activitymanageEdit || activityManageAction.dataset.activitymanageConfig || activityManageAction.dataset.activitymanageBind;
@@ -6764,19 +4472,12 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         if (activityManageAction.dataset.activitymanageEdit) {
           openActivityManageModal(id, "编辑活动");
         } else if (activityManageAction.dataset.activitymanageConfig) {
-          openActivityConfigPage(id);
-        } else if (activityManageAction.dataset.activitymanageBind) {
-          syncActivityConfigFromManage(id);
           switchPage("activity");
-          toast("请在对应活动下完成礼品绑定");
+          toast("已切换到活动礼品配置");
+        } else if (activityManageAction.dataset.activitymanageBind) {
+          switchPage("activity");
+          toast("请在活动礼品配置中完成礼品绑定");
         }
-        return;
-      }
-
-      const activityConfigTab = event.target.closest("[data-activity-config-tab]");
-      if (activityConfigTab) {
-        currentActivityConfigTab = activityConfigTab.dataset.activityConfigTab;
-        renderActivityConfigPage(currentActivityManageId, currentActivityConfigTab);
         return;
       }
 
@@ -6917,86 +4618,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         return;
       }
 
-      if (target.id === "newBulkSmsBtn") {
-        openBulkSmsCreateModal();
-        return;
-      }
-      if (target.id === "chooseBulkSmsFileBtn" || target.id === "replaceBulkSmsFileBtn") {
-        $("#bulkSmsFileInput").click();
-        return;
-      }
-      if (target.id === "demoBulkSmsFileBtn") {
-        startBulkSmsImport("会员召回名单-示例.csv");
-        return;
-      }
-      if (target.id === "nextBulkSmsStepBtn") {
-        if (!bulkSmsImportReady) {
-          toast("请等待名单解析完成");
-          return;
-        }
-        showBulkSmsCreateStep(2);
-        return;
-      }
-      if (target.id === "backBulkSmsStepBtn") {
-        showBulkSmsCreateStep(1);
-        return;
-      }
-      if (target.id === "saveBulkSmsDraftBtn") {
-        saveBulkSmsDraft();
-        return;
-      }
-      if (target.id === "confirmBulkSmsBtn") {
-        confirmBulkSmsCreate();
-        return;
-      }
-      if (target.id === "exportBulkSmsInvalidBtn") {
-        toast("已生成 UTF-8 BOM CSV：导入无效号码 88 条");
-        return;
-      }
-      if (target.id === "exportBulkSmsDuplicateBtn") {
-        toast("已生成 UTF-8 BOM CSV：导入重复号码 52 条");
-        return;
-      }
-      if (target.id === "exportBulkSmsDetailBtn") {
-        const task = bulkSmsTasks.find(item => item.taskNo === currentBulkSmsTaskNo);
-        if (task) exportBulkSmsResult(task);
-        return;
-      }
-      if (target.id === "stopBulkSmsDetailBtn") {
-        openBulkSmsStop(currentBulkSmsTaskNo);
-        return;
-      }
-      if (target.id === "confirmBulkSmsStopBtn") {
-        confirmBulkSmsStop();
-        return;
-      }
-      if (["closeBulkSmsCreateBtn", "cancelBulkSmsCreateBtn"].includes(target.id)) {
-        closeBulkSmsCreateModal();
-        return;
-      }
-      if (["closeBulkSmsDetailBtn", "closeBulkSmsDetailFootBtn"].includes(target.id)) {
-        closeBulkSmsDetail();
-        return;
-      }
-      if (["closeBulkSmsStopBtn", "cancelBulkSmsStopBtn"].includes(target.id)) {
-        closeBulkSmsStop();
-        return;
-      }
-
       if (target.dataset.nav) switchPage(target.dataset.nav);
-      if (target.id === "backActivityManageBtn") {
-        switchPage("activityManage");
-        return;
-      }
-      if (target.id === "saveActivityConfigBtn") {
-        const item = currentActivityManage();
-        item.brand = $("#activityConfigBrandInput").value.trim();
-        item.privacyChannel = $("#activityConfigPrivacyChannel").value;
-        renderActivityManageTable();
-        renderActivityConfigPage(currentActivityManageId, currentActivityConfigTab);
-        toast("活动配置已保存");
-        return;
-      }
       if (target.dataset.preview) {
         currentPreview = target.dataset.preview;
         $$("#previewSeg button").forEach(btn => btn.classList.toggle("active", btn === target));
@@ -7087,29 +4709,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         $("#activityManageAttachmentName").textContent = item.attachmentName;
         toast("附件已选择");
       }
-      if (target.id === "queryNewUserAccountBtn") {
-        renderNewUserAccountTable();
-        toast("查询完成");
-      }
-      if (target.id === "resetNewUserAccountBtn") {
-        resetNewUserAccountFilters();
-        toast("筛选条件已重置");
-      }
-      if (target.id === "exportNewUserAccountBtn") {
-        exportNewUserAccounts();
-      }
-      if (target.id === "importNewUserAccountBtn") {
-        toast("原型中模拟追加导入，真实后台接入 Excel 导入服务");
-      }
-      if (target.id === "downloadNewUserTemplateBtn") {
-        toast("模板已开始下载");
-      }
-      if (target.id === "saveNewUserAccountBtn") {
-        saveNewUserAccountForm();
-      }
-      if (target.id === "closeNewUserAccountModalBtn" || target.id === "cancelNewUserAccountModalBtn") {
-        closeNewUserAccountModal();
-      }
       if (target.id === "queryPrivacyRecordsBtn") {
         renderPrivacyRecordTable();
         toast("查询完成");
@@ -7121,19 +4720,6 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         $("#privacyRecordVersionFilter").value = "";
         $("#privacyRecordDateFilter").value = "";
         renderPrivacyRecordTable();
-        toast("筛选条件已重置");
-      }
-      if (target.id === "queryBulkSmsBtn") {
-        renderBulkSmsTable();
-        toast("查询完成");
-      }
-      if (target.id === "resetBulkSmsBtn") {
-        $("#bulkSmsKeyword").value = "";
-        $("#bulkSmsCreatorFilter").value = "";
-        $("#bulkSmsStatusFilter").value = "";
-        $("#bulkSmsCreatedAfter").value = "";
-        $("#bulkSmsScheduledAfter").value = "";
-        renderBulkSmsTable();
         toast("筛选条件已重置");
       }
       if (target.id === "newGiftBtn") openDrawer(null);
@@ -7218,20 +4804,12 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
 
     document.addEventListener("change", (event) => {
       if (event.target.matches("#keyword,#typeFilter,#statusFilter,#brandFilter")) renderGiftTable();
-      if (event.target.matches("#activitySelect")) syncActivityConfigFromManage(event.target.value);
       if (event.target.matches("#bannerKeyword,#bannerStatusFilter,#bannerTypeFilter")) renderBannerTable();
       if (event.target.matches("#activityManageKeyword,#activityManageEndAfter")) renderActivityManageTable();
-      if (event.target.matches("#newUserActivityFilter,#newUserStatusFilter,#newUserReviewStatusFilter,#newUserCreatedAtFilter,#newUserStartAtFilter,#newUserEndAtFilter")) renderNewUserAccountTable();
       if (event.target.matches("#fsgStoreTypeFilter")) renderFsgStoreTable();
       if (event.target.matches("#privacyKeyword,#privacyChannelFilter,#privacyTypeFilter,#privacyStatusFilter")) renderPrivacyTable();
       if (event.target.matches("#privacyFormType,#privacyFormChannel")) syncPrivacyVersionFields(activePrivacyPolicy());
       if (event.target.matches("#privacyRecordChannelFilter,#privacyRecordTypeFilter,#privacyRecordDateFilter")) renderPrivacyRecordTable();
-      if (event.target.matches("#bulkSmsCreatorFilter,#bulkSmsStatusFilter,#bulkSmsCreatedAfter,#bulkSmsScheduledAfter")) renderBulkSmsTable();
-      if (event.target.matches("input[name='bulkSmsSendMode']")) {
-        const scheduled = event.target.value === "scheduled" && event.target.checked;
-        $("#bulkSmsScheduleField").hidden = !scheduled;
-        updateBulkSmsCreateSummary();
-      }
       if (event.target.matches("[data-report-select]")) {
         if (event.target.checked) selectedReportIds.add(event.target.dataset.reportSelect);
         else selectedReportIds.delete(event.target.dataset.reportSelect);
@@ -7257,37 +4835,22 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         }
         event.target.value = "";
       }
-      if (event.target.id === "bulkSmsFileInput") {
-        const file = event.target.files && event.target.files[0];
-        if (file) startBulkSmsImport(file.name);
-        event.target.value = "";
-      }
     });
 
     document.addEventListener("input", (event) => {
       if (event.target.id === "keyword") renderGiftTable();
       if (event.target.id === "bannerKeyword") renderBannerTable();
       if (event.target.id === "activityManageKeyword") renderActivityManageTable();
-      if (event.target.id === "newUserNameFilter" || event.target.id === "newUserStoreCodeFilter") renderNewUserAccountTable();
       if (event.target.id === "fsgCampaignFilter" || event.target.id === "fsgStoreFilter") renderFsgStoreTable();
       if (event.target.id === "privacyKeyword") renderPrivacyTable();
       if (event.target.id === "privacyRecordKeyword" || event.target.id === "privacyRecordVersionFilter") renderPrivacyRecordTable();
       if (event.target.id === "reportKeyword") renderReportTable();
-      if (event.target.id === "bulkSmsKeyword") renderBulkSmsTable();
-      if (event.target.id === "bulkSmsContentInput") {
-        $("#bulkSmsContentCount").textContent = `${event.target.value.length} / 1000`;
-      }
-      if (event.target.id === "bulkSmsScheduleInput") updateBulkSmsCreateSummary();
     });
 
     $("#drawerBackdrop").addEventListener("click", closeDrawer);
     $("#reportDrawerBackdrop").addEventListener("click", closeReportRename);
     $("#modalBackdrop").addEventListener("click", () => {
-      closeBulkSmsStop();
-      closeBulkSmsCreateModal();
-      closeBulkSmsDetail();
       closeActivityManageModal();
-      closeNewUserAccountModal();
       closePrivacyPublishConfirm();
       closePrivacyHistoryModal();
       closePrivacyModal();
@@ -7387,15 +4950,10 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
     receiptRegionRender();
     renderReceipts();
 
-    applyInitialActivityContext();
     renderGiftTable();
-    syncActivityConfigFromManage(currentActivityManageId);
-    renderActivityConfigPage(currentActivityManageId, currentActivityConfigTab);
     renderActivityTable();
     renderActivityManageTable();
-    renderNewUserAccountTable();
     renderFsgStoreTable();
-    renderBulkSmsTable();
     renderBannerTable();
     renderBannerEditor();
     renderPrivacyTable();
@@ -7404,9 +4962,10 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
     renderReportTable();
     switchPage(initialPageFromUrl());
   </script>
-<script src="assets/bd-quota/quota.js?v=20261023-remark"></script>
-<script src="assets/idream/idream.js"></script>
+<script src="assets/bd-quota/quota.js"></script>
+<script src="assets/idream/idream.js?v=20261209-row-edit-v5"></script>
 <script src="assets/vendor/quill/quill.js"></script>
 <script src="assets/idream/activity-config.js"></script>
+<script src="assets/idream/first-allocation.js"></script>
 </body>
 </html>
