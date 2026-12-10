@@ -2080,7 +2080,7 @@
 .cross-info-tabs>[role=tablist]{display:flex;gap:20px;border-bottom:1px solid #dfe6ef;margin-bottom:16px}.cross-info-tabs [role=tab]{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:12px 4px;color:#718097;cursor:pointer;font:inherit}.cross-info-tabs [role=tab][aria-selected=true]{color:#1767b3;border-bottom-color:#1767b3;font-weight:600}.cross-info-tabs [hidden]{display:none!important}.cross-order-card{border:1px solid #dfe6ef;border-radius:10px;margin:14px 0;overflow:hidden}.cross-order-card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px!important;background:#f7f9fc;border-bottom:1px solid #e3eaf2}.cross-order-card>header strong{font-size:14px}.cross-order-card>header span{font-size:12px;color:#718097}.cross-goods-scroll{overflow:auto}.cross-order-card table{width:100%;border-collapse:collapse}.cross-order-card th,.cross-order-card td{padding:12px 16px;text-align:left;border-bottom:1px solid #edf0f4}.cross-order-card th{font-size:12px;color:#718097;background:#fff}.cross-order-card tr:last-child td{border-bottom:0}
 </style>
 <link rel="stylesheet" href="assets/bd-quota/quota.css">
-<link rel="stylesheet" href="assets/idream/idream.css">
+<link rel="stylesheet" href="assets/idream/idream.css?v=20261209-row-edit-v5">
 <link rel="stylesheet" href="assets/vendor/quill/quill.snow.css">
 </head>
 <body>
@@ -2107,18 +2107,20 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">礼</div>
+        <div class="brand-mark" style="font-size:11px;flex-shrink:0">logo</div>
         <div>
-          <strong>FMC 后台</strong>
+          <strong>管理后台</strong>
           <span>礼品配置中心</span>
         </div>
       </div>
       <nav class="nav" aria-label="后台导航">
+      <div class="nav-item nav-primary">CSM</div><a class="nav-item nav-child" href="brand-gift-management.html">品牌赠品管理</a><a class="nav-item nav-child" href="csm-activity-management.html">活动管理</a><a class="nav-item nav-child" href="supplier-gift-review.html">供应商赠品审核</a><a class="nav-item nav-child" href="brand-management.html">赠品品牌商</a>
         <button class="nav-item nav-primary" data-nav="library" data-nav-group="giftCenter"><svg><use href="#i-gift"/></svg>礼品中心</button>
         <button class="nav-item nav-child" data-nav="library" data-nav-group="giftCenter"><svg><use href="#i-gift"/></svg>礼品库</button>
         <button class="nav-item nav-child" data-nav="activity" data-nav-group="giftCenter"><svg><use href="#i-calendar"/></svg>活动礼品配置</button>
         <button class="nav-item nav-primary" data-nav="activityManage"><svg><use href="#i-calendar"/></svg>活动管理</button>
 <a class="nav-item nav-primary" href="activity-expiry-reminder.html" style="text-decoration:none"><svg><use href="#i-bell"/></svg>活动到期提醒</a>
+<button class="nav-item nav-primary" data-nav="firstAllocation"><svg><use href="#i-store"/></svg>首发量管理</button>
 <button class="nav-item nav-primary" data-nav="giftBinding"><svg><use href="#i-gift"/></svg>活动绑定赠品管理</button>
 <button class="nav-item nav-primary" data-nav="crossBorder"><svg><use href="#i-file"/></svg>跨境订单录入管理</button>
 <button class="nav-item nav-primary" data-nav="aiQuery"><svg><use href="#i-file"/></svg>AI扫码识别查询</button>
@@ -2253,7 +2255,8 @@
             </div>
           </section>
 
-          <section class="page" id="giftBindingPage"><div class="panel"><div id="idActivityFilter" hidden><label>活动 <input id="idBindingActivity" list="idActivityMatches" placeholder="输入活动名称 / 活动编码匹配" autocomplete="off"><datalist id="idActivityMatches"></datalist></label></div><div id="idBindingContent"></div></div></section>
+          <section class="page" id="firstAllocationPage"><div class="panel first-allocation"><fieldset><legend>导入库存</legend><div class="allocation-guide"><strong>使用范围填写参考：</strong><br><code>normal</code> 或“普通”：普通人员可用；<br><code>flowfmc</code> 或“流促”：流促人员可用；<br><code>normal,flowfmc</code> 或“普通,流促”：两类人员共享同一条库存；<br>留空或旧模板缺少该列时默认为普通。CSV中含英文逗号的值须用英文双引号包裹，例如 <code>"normal,flowfmc"</code> 或 <code>"普通,流促"</code>。</div><div class="allocation-checks"><strong>导入前校验</strong><ol><li>礼品代码必须已创建：若不存在，报错“礼品代码不存在，请先创建礼品”，导入失败。</li><li>赠品必须已关联到对应活动：若未关联，报错“赠品未关联到活动，请先完成关联”，导入失败。</li></ol><p>请先完成礼品创建及活动关联，再导入库存。</p></div><label class="allocation-scenario">模拟校验场景（仅用于原型演示） <select id="allocationScenario"><option value="valid">礼品已创建且已关联活动</option><option value="missing">礼品代码不存在</option><option value="unbound">赠品未关联活动</option></select></label><div class="allocation-actions"><button class="btn primary" id="allocationTemplate">↓ 模板下载</button><button class="btn primary" id="allocationImport">↑ 导入(Excel)</button><button class="btn primary" id="allocationResults">⌕ 查询导入结果</button><input id="allocationFile" type="file" accept=".xlsx,.xls,.csv" hidden></div><p class="allocation-warning">注:虚拟库存：如门店参加，但是库存不是导门店；同时间段为相同库存</p><p id="allocationStatus" role="status" class="id-sub"></p></fieldset><div id="allocationResultPanel" hidden><h3>导入结果</h3><div class="table-wrap"><table><thead><tr><th>文件名称</th><th>导入时间</th><th>状态</th><th>说明</th></tr></thead><tbody id="allocationResultRows"></tbody></table></div><p class="id-sub">原型仅演示文件选择与结果查询，不解析库存、不写入真实数据。</p></div></div></section>
+          <section class="page" id="giftBindingPage"><div class="panel"><div id="idActivityFilter" hidden><label>活动 <input id="idBindingActivity" list="idActivityMatches" autocomplete="off"><datalist id="idActivityMatches"></datalist></label></div><div id="idBindingContent"></div></div></section>
           <section class="page" id="activityManagePage">
             <div class="panel">
               <div class="toolbar activity-manage-toolbar">
@@ -4342,7 +4345,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         const childHit = !isPrimary && nav.dataset.nav === name;
         nav.classList.toggle("active", primaryHit || childHit);
       });
-      const titles = { aiQuery: "AI扫码识别查询", crossBorder: "跨境订单录入管理", bdQuota: "BD渠道妈妈粉月度配额管理", receipts: "小票识别管理", library: "礼品库", activity: "活动礼品配置", activityManage: "活动管理", giftBinding: "活动绑定赠品管理", fsgStores: "FSG门店查询", banner: "会员服务轮播图管理", privacy: "隐私条款维护", privacyRecords: "隐私条款记录", reports: "质检报告管理", reportLogs: "操作记录" };
+      const titles = { aiQuery: "AI扫码识别查询", crossBorder: "跨境订单录入管理", bdQuota: "BD渠道妈妈粉月度配额管理", receipts: "小票识别管理", library: "礼品库", activity: "活动礼品配置", activityManage: "活动管理", giftBinding: "活动绑定赠品管理", firstAllocation: "首发量管理", fsgStores: "FSG门店查询", banner: "会员服务轮播图管理", privacy: "隐私条款维护", privacyRecords: "隐私条款记录", reports: "质检报告管理", reportLogs: "操作记录" };
       const breadcrumbPaths = { aiQuery: ["系统首页", "AI扫码识别查询"], crossBorder: ["系统首页", "跨境订单录入管理"],
         receipts: ["系统首页", "运营管理", "小票识别管理"],
         bdQuota: ["系统首页", "BD渠道妈妈粉月度配额管理"],
@@ -4350,6 +4353,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         activity: ["系统首页", "礼品中心", "活动礼品配置"],
         activityManage: ["系统首页", "活动管理"],
         giftBinding: ["系统首页", "活动绑定赠品管理"],
+        firstAllocation: ["系统首页", "首发量管理"],
         fsgStores: ["系统首页", "FSG门店查询"],
         banner: ["系统首页", "会员服务轮播图管理"],
         privacy: ["系统首页", "隐私条款管理", "隐私条款维护"],
@@ -4359,7 +4363,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       };
       const path = breadcrumbPaths[name] || breadcrumbPaths.library;
       $("#breadcrumb").innerHTML = `${path.slice(0, -1).join(" / ")} / <strong id="pageTitle">${path[path.length - 1]}</strong>`;
-      const isReportArea = ["aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
+      const isReportArea = ["aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
       $(".workspace").classList.toggle("reports-mode", isReportArea);
       if (isReportArea) {
         $("#previewSeg").style.display = "none";
@@ -4960,8 +4964,9 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
     switchPage(initialPageFromUrl());
   </script>
 <script src="assets/bd-quota/quota.js"></script>
-<script src="assets/idream/idream.js"></script>
+<script src="assets/idream/idream.js?v=20261209-row-edit-v5"></script>
 <script src="assets/vendor/quill/quill.js"></script>
 <script src="assets/idream/activity-config.js"></script>
+<script src="assets/idream/first-allocation.js"></script>
 </body>
 </html>
