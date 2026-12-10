@@ -2078,7 +2078,7 @@
 #receiptDetail:not(.receipt-cross-detail){display:flex;flex-direction:column;gap:24px}#receiptDetail:not(.receipt-cross-detail)>div:first-child{border:1px solid var(--line);border-radius:10px;padding:16px}#receiptDetail:not(.receipt-cross-detail) #receiptPreview{display:none}#receiptDetail:not(.receipt-cross-detail) #receiptThumbs{max-width:420px;display:flex;gap:8px}#receiptDetail:not(.receipt-cross-detail) #receiptThumbs button{flex:1;min-width:0}#receiptDetail:not(.receipt-cross-detail) #receiptThumbs img{height:120px;object-fit:contain}#receiptDetail:not(.receipt-cross-detail) #receiptThumbs+div{display:none}
 .cross-info-section{margin:16px 0 24px}.cross-info-section>.compare-panel{margin:12px 0}.cross-info-section>h4{font-size:16px;margin:0 0 12px}
 .cross-info-tabs>[role=tablist]{display:flex;gap:20px;border-bottom:1px solid #dfe6ef;margin-bottom:16px}.cross-info-tabs [role=tab]{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:12px 4px;color:#718097;cursor:pointer;font:inherit}.cross-info-tabs [role=tab][aria-selected=true]{color:#1767b3;border-bottom-color:#1767b3;font-weight:600}.cross-info-tabs [hidden]{display:none!important}.cross-order-card{border:1px solid #dfe6ef;border-radius:10px;margin:14px 0;overflow:hidden}.cross-order-card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px!important;background:#f7f9fc;border-bottom:1px solid #e3eaf2}.cross-order-card>header strong{font-size:14px}.cross-order-card>header span{font-size:12px;color:#718097}.cross-goods-scroll{overflow:auto}.cross-order-card table{width:100%;border-collapse:collapse}.cross-order-card th,.cross-order-card td{padding:12px 16px;text-align:left;border-bottom:1px solid #edf0f4}.cross-order-card th{font-size:12px;color:#718097;background:#fff}.cross-order-card tr:last-child td{border-bottom:0}
-</style>
+</style><style id="grouped-nav-style">.grouped-nav{padding:12px 10px;overflow:auto}.menu-group{margin-bottom:8px}.menu-group summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 10px;border-radius:6px;color:#e5edf8;cursor:pointer;font-size:14px;font-weight:650;list-style:none}.menu-group summary::-webkit-details-marker{display:none}.menu-group summary:after{content:"›";font-size:20px;transform:rotate(0);transition:transform .15s}.menu-group[open] summary:after{transform:rotate(90deg)}.menu-group summary:hover,.menu-link:hover{background:#26364d}.menu-group.has-selected summary{color:#7ac8ff}.menu-children{display:grid;gap:4px;padding-top:4px}.grouped-nav .menu-link{display:block;color:#cad5e5;text-decoration:none;padding:11px 12px 11px 22px;font-size:13px;line-height:1.55;border-radius:6px;border-left:3px solid transparent;white-space:normal}.grouped-nav .menu-link.active{background:#1767b3;color:#fff;border-left-color:#80d2ff;font-weight:650}.menu-link:focus-visible,summary:focus-visible{outline:2px solid #80d2ff;outline-offset:2px}</style>
 <link rel="stylesheet" href="assets/bd-quota/quota.css">
 <link rel="stylesheet" href="assets/idream/idream.css?v=20261209-row-edit-v5">
 <link rel="stylesheet" href="assets/vendor/quill/quill.snow.css">
@@ -2113,27 +2113,7 @@
           <span>礼品配置中心</span>
         </div>
       </div>
-      <nav class="nav" aria-label="后台导航">
-      <div class="nav-item nav-primary">CSM</div><a class="nav-item nav-child" href="brand-gift-management.html">品牌赠品管理</a><a class="nav-item nav-child" href="csm-activity-management.html">活动管理</a><a class="nav-item nav-child" href="supplier-gift-review.html">供应商赠品审核</a><a class="nav-item nav-child" href="brand-management.html">赠品品牌商</a>
-        <button class="nav-item nav-primary" data-nav="library" data-nav-group="giftCenter"><svg><use href="#i-gift"/></svg>礼品中心</button>
-        <button class="nav-item nav-child" data-nav="library" data-nav-group="giftCenter"><svg><use href="#i-gift"/></svg>礼品库</button>
-        <button class="nav-item nav-child" data-nav="activity" data-nav-group="giftCenter"><svg><use href="#i-calendar"/></svg>活动礼品配置</button>
-        <button class="nav-item nav-primary" data-nav="activityManage"><svg><use href="#i-calendar"/></svg>活动管理</button>
-<a class="nav-item nav-primary" href="activity-expiry-reminder.html" style="text-decoration:none"><svg><use href="#i-bell"/></svg>活动到期提醒</a>
-<button class="nav-item nav-primary" data-nav="firstAllocation"><svg><use href="#i-store"/></svg>首发量管理</button>
-<button class="nav-item nav-primary" data-nav="giftBinding"><svg><use href="#i-gift"/></svg>活动绑定赠品管理</button>
-<button class="nav-item nav-primary" data-nav="crossBorder"><svg><use href="#i-file"/></svg>跨境订单录入管理</button>
-<button class="nav-item nav-primary" data-nav="aiQuery"><svg><use href="#i-file"/></svg>AI扫码识别查询</button>
-<button class="nav-item nav-primary" data-nav="receipts"><svg><use href="#i-file"/></svg>小票识别管理</button>
-        <button class="nav-item nav-primary" data-nav="bdQuota"><svg><use href="#i-calendar"/></svg><span>BD渠道妈妈粉月度配额管理</span></button>
-        <button class="nav-item nav-primary" data-nav="fsgStores"><svg><use href="#i-store"/></svg>FSG门店查询</button>
-        <button class="nav-item nav-primary" data-nav="banner"><svg><use href="#i-list"/></svg>会员服务轮播图管理</button>
-        <button class="nav-item nav-primary" data-nav="reports" data-nav-group="reports"><svg><use href="#i-file"/></svg>质检报告管理</button>
-        <button class="nav-item nav-child" data-nav="reportLogs" data-nav-group="reports"><svg><use href="#i-log"/></svg>操作记录</button>
-        <button class="nav-item nav-primary active" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-file"/></svg>隐私条款管理</button>
-        <button class="nav-item nav-child active" data-nav="privacy" data-nav-group="privacy"><svg><use href="#i-edit"/></svg>隐私条款维护</button>
-        <button class="nav-item nav-child" data-nav="privacyRecords" data-nav-group="privacy"><svg><use href="#i-log"/></svg>隐私条款记录</button>
-      </nav>
+      <nav class="nav grouped-nav" aria-label="后台导航"><details class="menu-group" open><summary>CSM管理后台</summary><div class="menu-children"><a class="menu-link" href="brand-gift-management.html">品牌赠品管理</a><a class="menu-link" href="csm-activity-management.html">活动管理</a><a class="menu-link" href="supplier-gift-review.html">供应商赠品审核</a><a class="menu-link" href="brand-management.html">赠品品牌商</a></div></details><details class="menu-group" open><summary>IDream管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=activityManage">IDream活动管理</a><a class="menu-link" href="activity-expiry-reminder.html">活动到期提醒</a><a class="menu-link" href="gift-admin-prototype.html?menu=firstAllocation">首发量管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=giftBinding">活动绑定赠品管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=crossBorder">跨境订单录入管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=receipts">小票识别管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=banner">会员服务轮播图管理</a></div></details><details class="menu-group" open><summary>elearning管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=aiQuery">AI扫码识别查询</a><a class="menu-link" href="gift-admin-prototype.html?menu=bdQuota">BD渠道妈妈粉月度配额管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=privacy">隐私条款管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=fsgStores">FSG门店查询</a></div></details><details class="menu-group" open><summary>TNT管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=reports">质检报告管理</a></div></details></nav>
     </aside>
 
     <main class="main">
@@ -4327,7 +4307,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
     }
 
     function initialPageFromUrl() {
-      const allowedPages = new Set(["aiQuery","crossBorder","receipts", "bdQuota", "library", "activity", "activityManage", "fsgStores", "banner", "privacy", "privacyRecords", "reports", "reportLogs"]);
+      const allowedPages = new Set(["giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "library", "activity", "activityManage", "fsgStores", "banner", "privacy", "privacyRecords", "reports", "reportLogs"]);
       const params = new URLSearchParams(window.location.search);
       const queryPage = params.get("menu") || params.get("nav") || params.get("page");
       const hashPage = window.location.hash.replace(/^#/, "");
@@ -4363,7 +4343,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       };
       const path = breadcrumbPaths[name] || breadcrumbPaths.library;
       $("#breadcrumb").innerHTML = `${path.slice(0, -1).join(" / ")} / <strong id="pageTitle">${path[path.length - 1]}</strong>`;
-      const isReportArea = ["aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
+      const isReportArea = ["giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
       $(".workspace").classList.toggle("reports-mode", isReportArea);
       if (isReportArea) {
         $("#previewSeg").style.display = "none";
@@ -4968,5 +4948,5 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
 <script src="assets/vendor/quill/quill.js"></script>
 <script src="assets/idream/activity-config.js"></script>
 <script src="assets/idream/first-allocation.js"></script>
-</body>
+<script id="grouped-nav-script">(()=>{const current=new URL(location.href);document.querySelectorAll('.grouped-nav .menu-link').forEach(a=>{const target=new URL(a.href);const here=current.pathname.split('/').pop();const match=target.pathname.split('/').pop()===here&&(!target.searchParams.has('menu')||target.searchParams.get('menu')===(current.searchParams.get('menu')||'privacy'));a.classList.toggle('active',match);if(match){a.setAttribute('aria-current','page');a.closest('details').classList.add('has-selected');}});document.querySelectorAll('.menu-group').forEach(g=>{g.open=g.classList.contains('has-selected');});})();</script></body>
 </html>
