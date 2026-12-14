@@ -30,9 +30,9 @@ function precheck(input,gifts,inventory){
  }
  const rows=[...groups.values(),...errors];return {rows,passed:rows.length>0&&rows.every(r=>!r.issues.length),total:rows.reduce((s,r)=>s+(Number.isSafeInteger(r.delta)?r.delta:0),0),inputCount:input.filter(r=>r.delta!==''&&r.delta!==null&&r.delta!==undefined&&r.delta!==0).length};
 }
-function commit(result,inventory,fail=false){
+function commit(result,inventory,fail=false,gifts=root.STOCK_DEMO?.gifts||[]){
  if(!result.passed)return {ok:false,result,reason:'预检未通过'};
- const fresh=precheck(result.rows.map(r=>({...r,location:r.locations.join('、')})),root.STOCK_DEMO?.gifts||[],inventory);
+ const fresh=precheck(result.rows.map(r=>({...r,location:r.locations.join('、')})),gifts,inventory);
  fresh.inputCount=result.inputCount;fresh.rows.forEach((r,i)=>{r.locations=result.rows[i].locations;r.sources=result.rows[i].sources;});
  if(!fresh.passed)return {ok:false,result:fresh,reason:'执行前实时库存复核未通过'};
  const next=inventory.map(r=>({...r}));
@@ -59,6 +59,14 @@ function giftColumns(cells){
  }
  if(!columns.length)throw Error('未找到赠品列，请从 E 列起填写坎级和赠品名称');
  return columns;
+}
+function activityIssue(cells,expected){
+ if(!expected)return '请先选择目标活动。';
+ const value=cells.get('B1');
+ if(norm(cells.get('A1'))!=='活动code'||typeof value!=='string'||!value.trim())
+  return '模版第 1 行缺少有效的活动 Code（B1）。请重新下载所选活动的模版，将第 4 行起的数据复制到对应列。';
+ if(value.trim()!==expected)return `活动 Code 不一致。文件为 ${value.trim()}，所选活动为 ${expected}。请核对目标活动并使用对应模版。`;
+ return '';
 }
 async function parseXlsx(file,context){
  if(file.size>10*1024*1024)throw Error('文件超过10 MB，请拆分后上传');
@@ -92,12 +100,15 @@ async function parseXlsx(file,context){
   const type=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
   let val=type==='s'?strings[Number(v)]:type==='inlineStr'?[...c.getElementsByTagName('t')].map(t=>t.textContent).join(''):type==='e'?'错误值 '+v:v===''?'':type==='str'?v:Number(v);
   if(c.getElementsByTagName('f').length&&/^(?:[E-Z]|[A-Z]{2,})(?:[4-9]|[1-9]\d+)$/.test(c.getAttribute('r')))val='公式单元格，请粘贴为数值';
+  if(c.getAttribute('r')==='B1'&&c.getElementsByTagName('f').length)val='';
   cells.set(c.getAttribute('r'),val);
  }
+ const issue=activityIssue(cells,context.activity);
+ if(issue)return {issue,input:[],ignored:[]};
  for(const [c,label] of [['A','客户系统类型'],['B','客户系统名称'],['C','区域'],['D','城市名称']])if(norm(cells.get(c+'3'))!==norm(label))throw Error('模板第3行表头不符合要求：'+label);
  const columns=giftColumns(cells);
  const input=[];for(const row of rows){const n=Number(row.getAttribute('r'));if(n<=3)continue;for(const {col,tier} of columns){const delta=cells.get(col+n);if(delta===''||delta===undefined||delta===0)continue;input.push({...context,tier,customer:String(cells.get('B'+n)??'').trim(),region:String(cells.get('C'+n)??'').trim(),city:String(cells.get('D'+n)??'').trim(),name:String(cells.get(col+'3')),delta,location:'重点NKA门店调整!'+col+n});}}
  return {input,ignored:sheets.filter(s=>s!==sheet).map(s=>s.getAttribute('name'))};
 }
-root.StockCore={norm,key,matchGift,precheck,commit,giftColumns,parseXlsx};
+root.StockCore={norm,key,matchGift,precheck,commit,giftColumns,activityIssue,parseXlsx};
 })(typeof window==='undefined'?globalThis:window);
