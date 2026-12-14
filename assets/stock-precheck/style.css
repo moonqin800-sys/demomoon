@@ -11,3 +11,5 @@ aside .allocation-nav{border:0;padding:0;margin:4px 0}aside .allocation-nav summ
 .fields{grid-template-columns:1fr}
 
 .fields{grid-template-columns:minmax(0,520px)}
+
+.upload-controls .template-download[aria-disabled="true"]{color:#697889;cursor:not-allowed;text-decoration:none}#activityInfo{font-weight:400;overflow-wrap:anywhere}#result p,#result .status-banner{overflow-wrap:anywhere}

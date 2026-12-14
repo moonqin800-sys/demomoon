@@ -27,3 +27,13 @@ assert.deepEqual(StockCore.giftColumns(matrix),letters.map(col=>({col,tier:3})))
 matrix.delete('AA3');assert.throws(()=>StockCore.giftColumns(matrix),/AA3/);
 matrix.set('AA3','赠品AA');matrix.delete('AA2');assert.throws(()=>StockCore.giftColumns(matrix),/AA2/);
 console.log('PASS: 23 gifts at one tier, multi-letter columns, ignored totals and missing headers');
+
+const [royal,other]=STOCK_DEMO.activities;
+const header=new Map([['A1','活动 Code'],['B1',royal.activity],['D1',royal.activityName]]);
+assert.equal(StockCore.activityIssue(header,royal.activity),'');
+assert.match(StockCore.activityIssue(header,other.activity),/不一致/);
+assert.match(StockCore.activityIssue(new Map(),royal.activity),/B1/);
+assert.match(StockCore.activityIssue(header,''),/请选择|请先选择/);
+assert.equal(StockCore.matchGift('伟易达探索智立方',other.gifts).error,'赠品未匹配');
+assert.equal(StockCore.matchGift('伟易达探索智立方',royal.gifts).code,'SW_WYD_6951697153514X1');
+console.log('PASS: activity code required, cross-activity mismatch and isolated gift bindings');

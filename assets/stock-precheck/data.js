@@ -312,3 +312,16 @@ window.STOCK_DEMO = {
     "961815e8e7a261067ffe2610212c4f3e0446d951fe121f22b39d185a98430096": 20
   }
 };
+
+// Each demo activity maps to its own prefilled workbook, in the order of its gift columns.
+STOCK_DEMO.activities = [
+ {activity:'B_Y26M3HJ_P_260301',activityName:'Y26 皇家全国主题买赠活动',label:'1637',area:'东区',stage:'PF2&PF3',template:'区域配额预检导入模版.xlsx',
+  tiers:[[3,'SW_GB_63968379X1','Hape_ETXCQ','SW_BC_6926523424212X1','SW_GL_6943257122290_GX1'],[6,'SW_BC_6942456012487X1','SW_GB_XLHBSLC160','SW_SXJF_202504990014X1','SW_WYD_6951697153514X1'],[12,'GB_ETDDC_LW4100109R','SW_Friso_BBL70945AE_93X1']]},
+ {activity:'DEMO_QUOTA_02',activityName:'配额调整测试活动（演示）',label:'演示',area:'东区',stage:'PF2&PF3',template:'demo-quota-02.xlsx',
+  tiers:[[3,'SW_GB_63968379X1','Hape_ETXCQ'],[6,'SW_BC_6942456012487X1','SW_GB_XLHBSLC160'],[12,'GB_ETDDC_LW4100109R']]}
+];
+for(const a of STOCK_DEMO.activities){
+ a.gifts=a.tiers.flatMap(([tier,...codes])=>codes.map(code=>({...STOCK_DEMO.gifts.find(g=>g.code===code),boundTier:tier})));
+}
+const testActivity=STOCK_DEMO.activities[1];
+STOCK_DEMO.inventory.push(...STOCK_DEMO.inventory.filter(r=>testActivity.gifts.some(g=>g.code===r.code)).map(r=>({...r,activity:testActivity.activity,id:'TEST-'+r.id})));
