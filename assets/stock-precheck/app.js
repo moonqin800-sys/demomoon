@@ -18,7 +18,7 @@ selector.onchange=()=>{
  $('#filename').textContent='支持 .xlsx，最大 10 MB';
  $('#activityInfo').textContent=a?`活动 Code　${a.activity}　·　${a.gifts.length} 个绑定赠品`:'选择活动后可下载对应模版';
  template.setAttribute('aria-disabled',String(!a));
- if(a)template.href='assets/stock-precheck/'+a.template+'?v=20261214-activity';
+ if(a)template.href='assets/stock-precheck/'+a.template+'?v=20261214-colA';
  else template.removeAttribute('href');
  busyState(false);
 };
@@ -90,7 +90,7 @@ document.querySelectorAll('[data-demo]').forEach(button=>button.onclick=async()=
   const stock=inventory.find(r=>r.activity===a.activity&&(useAvailable?r.stock>0:r.code==='SW_BC_6942456012487X1'));
   if(!stock){$('#message').textContent='当前演示库存已用完，请刷新页面后重试。';return;}
   const index=a.gifts.findIndex(g=>g.code===stock.code),gift=a.gifts[index];
-  const row={...stock,...context(),name:gift.name,tier:gift.boundTier,delta:useAvailable?-stock.stock:-(stock.stock+7),location:'重点NKA门店调整!'+String.fromCharCode(69+index)+'4'};
+  const row={...stock,...context(),name:gift.name,tier:gift.boundTier,delta:useAvailable?-stock.stock:-(stock.stock+7),location:'重点NKA门店调整!'+String.fromCharCode(70+index)+'4'};
   if(type==='success')Object.assign(row,{name:'Babycare 多功能育儿收纳包20L',delta:2});
   if(type==='missing')Object.assign(row,{customer:'示例客户乙',city:'台州市',region:'浙南',delta:1});
   if(type==='ambiguous')row.name='小龙哈彼';
