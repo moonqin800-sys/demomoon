@@ -60,12 +60,16 @@ function giftColumns(cells){
  if(!columns.length)throw Error('未找到赠品列，请从 F 列起填写坎级和赠品名称');
  return columns;
 }
-function activityIssue(cells,expected){
+function activityIssue(cells,expected,row){
  if(!expected)return '请先选择目标活动。';
- const value=cells.get('A3');
- if(norm(cells.get('A2'))!=='活动code'||typeof value!=='string'||!value.trim())
-  return '模版缺少有效的活动 Code（A3）。请重新下载模版，从 B4 起按对应列填入客户信息和调整量。';
- if(value.trim()!==expected)return `活动 Code 不一致。文件为 ${value.trim()}，所选活动为 ${expected}。请核对目标活动并使用对应模版。`;
+ const perRow=norm(cells.get('A3'))==='活动code';
+ if(!perRow&&norm(cells.get('A2'))!=='活动code')
+  return '模版缺少有效的活动 Code 表头（A3）。请下载新版模版，从 A4 起填写活动 Code。';
+ // The previous template stored one activity code in A3 for the whole sheet.
+ if(perRow&&!row)return '';
+ const ref=perRow?'A'+row:'A3',value=cells.get(ref);
+ if(typeof value!=='string'||!value.trim())return `${ref} 缺少有效的活动 Code，请填写所选活动编码，不要使用公式。`;
+ if(value.trim()!==expected)return `${ref} 活动 Code 不一致。文件为 ${value.trim()}，所选活动为 ${expected}。请核对目标活动并使用对应模版。`;
  return '';
 }
 async function parseXlsx(file,context){
@@ -100,14 +104,26 @@ async function parseXlsx(file,context){
   const type=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
   let val=type==='s'?strings[Number(v)]:type==='inlineStr'?[...c.getElementsByTagName('t')].map(t=>t.textContent).join(''):type==='e'?'错误值 '+v:v===''?'':type==='str'?v:Number(v);
   if(c.getElementsByTagName('f').length&&/^(?:[F-Z]|[A-Z]{2,})(?:[4-9]|[1-9]\d+)$/.test(c.getAttribute('r')))val='公式单元格，请粘贴为数值';
-  if(c.getAttribute('r')==='A3'&&c.getElementsByTagName('f').length)val='';
+  if(/^A\d+$/.test(c.getAttribute('r'))&&c.getElementsByTagName('f').length)val='';
   cells.set(c.getAttribute('r'),val);
  }
  const issue=activityIssue(cells,context.activity);
  if(issue)return {issue,input:[],ignored:[]};
  for(const [c,label] of [['B','客户系统类型'],['C','客户系统名称'],['D','区域'],['E','城市名称']])if(norm(cells.get(c+'3'))!==norm(label))throw Error('模板第3行表头不符合要求：'+label);
  const columns=giftColumns(cells);
- const input=[];for(const row of rows){const n=Number(row.getAttribute('r'));if(n<=3)continue;for(const {col,tier} of columns){const delta=cells.get(col+n);if(delta===''||delta===undefined||delta===0)continue;input.push({...context,tier,customer:String(cells.get('C'+n)??'').trim(),region:String(cells.get('D'+n)??'').trim(),city:String(cells.get('E'+n)??'').trim(),name:String(cells.get(col+'3')),delta,location:'重点NKA门店调整!'+col+n});}}
+ const input=[];
+ for(const row of rows){
+  const n=Number(row.getAttribute('r'));if(n<=3)continue;
+  const changes=columns.filter(({col})=>{
+   const delta=cells.get(col+n);return delta!==''&&delta!==undefined&&delta!==0;
+  });
+  if(!changes.length)continue;
+  const issue=activityIssue(cells,context.activity,n);
+  if(issue)return {issue,input:[],ignored:[]};
+  for(const {col,tier} of changes){
+   input.push({...context,tier,customer:String(cells.get('C'+n)??'').trim(),region:String(cells.get('D'+n)??'').trim(),city:String(cells.get('E'+n)??'').trim(),name:String(cells.get(col+'3')),delta:cells.get(col+n),location:'重点NKA门店调整!'+col+n});
+  }
+ }
  return {input,ignored:sheets.filter(s=>s!==sheet).map(s=>s.getAttribute('name'))};
 }
 root.StockCore={norm,key,matchGift,precheck,commit,giftColumns,activityIssue,parseXlsx};

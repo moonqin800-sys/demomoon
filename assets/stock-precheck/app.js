@@ -18,7 +18,7 @@ selector.onchange=()=>{
  $('#filename').textContent='支持 .xlsx，最大 10 MB';
  $('#activityInfo').textContent=a?`活动 Code　${a.activity}　·　${a.gifts.length} 个绑定赠品`:'选择活动后可下载对应模版';
  template.setAttribute('aria-disabled',String(!a));
- if(a)template.href='assets/stock-precheck/'+a.template+'?v=20261214-colA';
+ if(a)template.href='assets/stock-precheck/'+a.template+'?v=20261214-rowCode';
  else template.removeAttribute('href');
  busyState(false);
 };
