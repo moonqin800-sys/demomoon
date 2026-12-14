@@ -19,3 +19,11 @@ assert.equal(StockCore.commit(result,inv,true).ok,false);assert.equal(JSON.strin
 assert.equal(StockCore.commit(result,inv).ok,true);assert.equal(inv.find(r=>r.id===base.id).stock,4);
 const insufficient=check([{...base,delta:-4}],inv);inv.find(r=>r.id===base.id).stock=0;assert.equal(StockCore.commit(insufficient,inv).ok,false);assert.equal(inv.find(r=>r.id===base.id).stock,0);
 console.log('PASS: negative/zero boundary, duplicate aggregation, numeric validation, scope isolation, fuzzy ambiguity, missing/duplicate inventory, rollback and live recheck');
+
+const matrix=new Map([['B2','TOP-KA皇家'],['B3','客户系统名称'],['AB3','TTL'],['AB4',23],['AC3','备注']]);
+const letters=[...'EFGHIJKLMNOPQRSTUVWXYZ','AA'];
+for(const col of letters){matrix.set(col+'2',3);matrix.set(col+'3','赠品'+col);}
+assert.deepEqual(StockCore.giftColumns(matrix),letters.map(col=>({col,tier:3})));
+matrix.delete('AA3');assert.throws(()=>StockCore.giftColumns(matrix),/AA3/);
+matrix.set('AA3','赠品AA');matrix.delete('AA2');assert.throws(()=>StockCore.giftColumns(matrix),/AA2/);
+console.log('PASS: 23 gifts at one tier, multi-letter columns, ignored totals and missing headers');
