@@ -20,7 +20,7 @@ assert.equal(StockCore.commit(result,inv).ok,true);assert.equal(inv.find(r=>r.id
 const insufficient=check([{...base,delta:-4}],inv);inv.find(r=>r.id===base.id).stock=0;assert.equal(StockCore.commit(insufficient,inv).ok,false);assert.equal(inv.find(r=>r.id===base.id).stock,0);
 console.log('PASS: negative/zero boundary, duplicate aggregation, numeric validation, scope isolation, fuzzy ambiguity, missing/duplicate inventory, rollback and live recheck');
 
-const matrix=new Map([['A2','活动 Code'],['A3','DEMO'],['C2','TOP-KA皇家'],['C3','客户系统名称'],['E3','城市名称'],['E4','无锡市'],['AC3','TTL'],['AC4',23],['AD3','备注']]);
+const matrix=new Map([['A3','活动 Code'],['A4','DEMO'],['C2','TOP-KA皇家'],['C3','客户系统名称'],['E3','城市名称'],['E4','无锡市'],['AC3','TTL'],['AC4',23],['AD3','备注']]);
 const letters=[...'FGHIJKLMNOPQRSTUVWXYZ','AA','AB'];
 for(const col of letters){matrix.set(col+'2',3);matrix.set(col+'3','赠品'+col);}
 assert.deepEqual(StockCore.giftColumns(matrix),letters.map(col=>({col,tier:3})));
@@ -29,6 +29,10 @@ matrix.set('AA3','赠品AA');matrix.delete('AA2');assert.throws(()=>StockCore.gi
 console.log('PASS: 23 gifts at one tier, multi-letter columns, ignored totals and missing headers');
 
 const [royal,other]=STOCK_DEMO.activities;
+const perRow=new Map([['A3','活动 Code'],['A4',' '+royal.activity+' '],['A5',other.activity]]);
+assert.equal(StockCore.activityIssue(perRow,royal.activity,4),'');
+assert.match(StockCore.activityIssue(perRow,royal.activity,5),/A5 活动 Code 不一致/);
+assert.match(StockCore.activityIssue(perRow,royal.activity,6),/A6 缺少/);
 const header=new Map([['A2','活动 Code'],['A3',royal.activity],['B1',royal.activityName]]);
 assert.equal(StockCore.activityIssue(header,royal.activity),'');
 assert.match(StockCore.activityIssue(header,other.activity),/不一致/);
