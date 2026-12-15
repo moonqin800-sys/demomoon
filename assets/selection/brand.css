@@ -1,0 +1,133 @@
+#modal {
+  width: 920px;
+  color: var(--text);
+}
+#modal .formbody {
+  max-height: min(73vh, calc(92vh - 146px));
+  padding: 18px 26px 22px;
+}
+#modal .grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+#modal .grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#modal .sectiontitle {
+  margin: 20px 0 12px;
+  line-height: 1.4;
+}
+#modal .product-heading {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#modal .product-heading label {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+#modal #giftCode {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+#rows .gift-code {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#toast {
+  max-width: calc(100vw - 24px);
+  width: max-content;
+  line-height: 1.6;
+}
+#modal .grid :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  height: 38px;
+  padding: 8px 10px;
+}
+#modal .grid :disabled {
+  background: #f4f7fa;
+  color: #50647d;
+  opacity: 1;
+}
+#modal .grid label {
+  gap: 6px;
+  min-width: 0;
+}
+#modal .sub {
+  line-height: 1.6;
+  margin-top: 7px;
+}
+#modal :is(.modalhead, .modalfoot) {
+  padding: 12px 24px;
+}
+#modal .modalfoot button {
+  flex: none;
+}
+#modal #error {
+  font-size: 13px;
+  margin-right: auto;
+  line-height: 1.6;
+}
+#modal #pictureTitle {
+  margin-bottom: 4px;
+}
+#modal #pictureGrid .photo-add {
+  min-height: 120px;
+}
+#modal #pictureGrid .photo-cell img {
+  height: 95px;
+}
+#filters [name='productType'] {
+  max-width: 200px;
+}
+#filters [name='keyword'] {
+  width: 230px;
+}
+#rows td:nth-child(5) {
+  max-width: 165px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#rows td:nth-child(3),
+#rows td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
+}
+#batchUpload .notice {
+  line-height: 1.75;
+}
+@media (max-width: 900px) {
+  #modal .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #modal .formbody {
+    padding: 16px;
+  }
+}
+@media (max-width: 540px) {
+  #modal .grid,
+  #modal .grid.two {
+    grid-template-columns: 1fr;
+  }
+  #modal :is(.modalhead, .modalfoot) {
+    padding: 10px 14px;
+  }
+  #modal .modalfoot {
+    flex-wrap: wrap;
+  }
+  #modal #error:not(:empty) {
+    width: 100%;
+  }
+  #modal .formbody {
+    max-height: calc(92vh - 188px);
+  }
+}

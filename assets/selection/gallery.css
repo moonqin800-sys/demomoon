@@ -1,0 +1,516 @@
+/* Gift image editing and preview. Keep the existing admin shell styles untouched. */
+#giftPictures [hidden],
+dialog.gift-zoom [hidden] {
+  display: none !important;
+}
+#giftPictures .sectiontitle {
+  margin-bottom: 6px;
+}
+#pictureHelp,
+#pictureCount {
+  font-size: 12px;
+  color: #65768a;
+  font-weight: 400;
+  line-height: 1.7;
+}
+#pictureCount {
+  margin-left: 6px;
+}
+#pictureGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 12px 0 0;
+}
+#pictureGrid .photo-cell {
+  border-radius: 8px;
+  border: 1px solid #dce5ee;
+  overflow: hidden;
+  background: white;
+  position: relative;
+  min-width: 0;
+}
+#pictureGrid .photo-cell:first-child {
+  border-color: #94beda;
+}
+#pictureGrid .photo-cell > button {
+  position: relative;
+  background: #f8fafc;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 6px;
+  cursor: zoom-in;
+  border-radius: 0;
+}
+#pictureGrid .photo-cell img {
+  width: 100%;
+  height: 116px;
+  object-fit: contain;
+}
+#pictureGrid .photo-cell span {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #1767b3;
+  color: white;
+  line-height: 1.45;
+  font-size: 12px;
+}
+#pictureGrid .pic-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 5px 3px;
+  border-top: 1px solid #e5ebf2;
+}
+#pictureGrid .pic-actions button {
+  background: transparent;
+  font-size: 12px;
+  color: #1767b3;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+#pictureGrid .pic-actions [data-pic='remove'] {
+  color: #af3232;
+}
+#pictureGrid .pic-actions button:hover {
+  text-decoration: underline;
+}
+#pictureGrid .photo-add {
+  padding: 10px;
+  border: 1px dashed #b8cde1;
+  background: #f9fbfd;
+  color: #275881;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 8px;
+  min-height: 150px;
+  font-size: 13px;
+}
+#pictureGrid .photo-add:hover,
+#pictureGrid .photo-add:focus-visible {
+  background: #edf5ff;
+  border-color: #1767b3;
+}
+#pictureGrid .photo-add svg {
+  width: 26px;
+  height: 26px;
+  stroke: #5384b2;
+  fill: none;
+  stroke-width: 1.35;
+}
+#pictureGrid .photo-add small {
+  color: #77879c;
+  font-size: 12px;
+}
+#pictureGrid button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+#pictureError:not(:empty) {
+  margin-top: 10px;
+  color: #af3232;
+  font-size: 13px;
+}
+#rows .gift-cover,
+.gift-film .gift-frame,
+.zoom-thumbs button {
+  padding: 0;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  display: block;
+  flex: none;
+  cursor: zoom-in;
+}
+#rows .gift-cover img,
+.gift-film .gift-frame img {
+  display: block;
+  object-fit: contain;
+}
+#rows .gift-cover span,
+.preview .gift-img-count {
+  display: block;
+  background: #153450ce;
+  color: #fff;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  line-height: 1.3;
+}
+.choice .preview {
+  position: relative;
+}
+.gift-film {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.gift-film .gift-frame {
+  border: 1px solid #e1e9f1;
+}
+.gift-film .gift-frame:hover {
+  border-color: #3883c5;
+}
+.gift-film .gift-frame img {
+  height: 94px;
+  width: 94px;
+}
+.detail .gift-film {
+  justify-content: center;
+}
+.detail .gift-film .gift-frame:only-child {
+  width: 100%;
+}
+.detail .gift-film .gift-frame:only-child img {
+  width: 100%;
+  height: 225px;
+}
+.detail .gift-film .gift-frame:not(:only-child) {
+  width: calc(33.333% - 6px);
+}
+.detail .gift-film .gift-frame:not(:only-child) img {
+  height: 132px;
+  width: 100%;
+}
+.review-photo .gift-film .gift-frame img {
+  height: 64px;
+  width: 64px;
+}
+.review-photo.product {
+  flex-wrap: wrap;
+}
+dialog.gift-zoom {
+  border: none;
+  border-radius: 12px;
+  background: #fff;
+  width: min(760px, 94vw);
+  max-width: 94vw;
+  max-height: 94vh;
+  overflow: auto;
+  padding: 0;
+  color: #243b54;
+  box-shadow: 0 22px 64px #0b1e3a47;
+}
+dialog.gift-zoom::backdrop {
+  background: #101c30aa;
+}
+.gift-zoom .zoom-head,
+.gift-zoom .zoom-thumbs,
+.gift-zoom .zoom-stage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.gift-zoom .zoom-head strong {
+  flex: 1;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.gift-zoom .zoom-head span {
+  font-size: 13px;
+  color: #537193;
+  white-space: nowrap;
+}
+.gift-zoom .zoom-head button,
+.gift-zoom .zoom-stage button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  flex: none;
+  background: #eef3f9;
+  color: #234d76;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  min-height: 0;
+  font: 24px/1 Arial;
+  cursor: pointer;
+}
+.gift-zoom .zoom-stage {
+  background: #f6f8fb;
+  justify-content: center;
+}
+.gift-zoom .zoom-stage img {
+  min-width: 0;
+  flex: 1;
+  height: min(56vh, 540px);
+  width: 100%;
+  object-fit: contain;
+}
+.gift-zoom .zoom-stage button {
+  font-size: 30px;
+  background: #fff;
+  box-shadow: 0 2px 8px #26436121;
+}
+.gift-zoom .zoom-thumbs {
+  justify-content: center;
+}
+.gift-zoom .zoom-thumbs button {
+  border: 2px solid #dce4ee;
+  cursor: pointer;
+  padding: 2px;
+}
+.gift-zoom .zoom-thumbs button[aria-pressed='true'] {
+  border-color: #1767b3;
+}
+.gift-zoom .zoom-thumbs img {
+  height: 56px;
+  width: 56px;
+  display: block;
+  object-fit: contain;
+}
+#batchPreview .batch-pictures {
+  min-width: 225px;
+  display: grid;
+  gap: 6px;
+}
+#batchPreview .batch-pictures .image-pair {
+  gap: 6px;
+}
+#batchPreview .batch-pictures select {
+  min-width: 0;
+  width: 166px;
+  padding: 6px;
+  font-size: 12px;
+}
+#batchPreview .batch-pictures .thumb {
+  height: 34px;
+  width: 34px;
+  border-radius: 4px;
+}
+#batchPreview .pic-label {
+  color: #57728c;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#batchPreview .image-pair:first-child .pic-label {
+  color: #1767b3;
+}
+#batchPreview .batch-pictures .empty-photo {
+  display: block;
+  width: 34px;
+  height: 34px;
+  background: #f5f8fb;
+  border: 1px dashed #d5dfeb;
+  border-radius: 4px;
+  flex: none;
+}
+#batchPreview .match-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b72d35;
+}
+#batchPreview .batch-pictures img {
+  cursor: zoom-in;
+}
+/* Keep the two brand-facing pages usable in side-by-side previews. */
+@media (max-width: 1179px) {
+  body .app:has(#supplierAccount) {
+    min-width: 0;
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  body .app:has(#supplierAccount) .content {
+    padding: 16px;
+    min-width: 0;
+  }
+  body .app:has(#supplierAccount) .heading {
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  body .app:has(#supplierAccount) .heading > div {
+    min-width: 265px;
+  }
+  body .app:has(#supplierAccount) .heading p {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+  }
+  body .app:has(#supplierAccount) .heading #batchOpen {
+    margin-right: 0 !important;
+  }
+  body .app:has(#supplierAccount) .box {
+    padding: 14px;
+    min-width: 0;
+  }
+  body .app:has(#supplierAccount) .filters {
+    gap: 12px;
+  }
+  body .app:has(#supplierAccount) .filters label {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+  body .app:has(#supplierAccount) .filters :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+  body .app:has(#supplierAccount) :is(.foot, .tools) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  body .app:has(#supplierAccount) .topbar {
+    gap: 10px;
+    min-height: 64px;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+  body .app:has(#supplierAccount) .crumb strong {
+    font-size: 14px;
+  }
+  body .app:has(#supplierAccount) .scroll {
+    max-width: 100%;
+    overflow: auto;
+  }
+  body .app:has(#supplierAccount) .scroll td:last-child,
+  body .app:has(#supplierAccount) .scroll th:last-child {
+    position: sticky;
+    right: 0;
+    box-shadow: -1px 0 #e7edf4;
+  }
+  body .app:has(#supplierAccount) .scroll td:last-child {
+    background: white;
+  }
+  body .app:has(#supplierAccount) .scroll th:last-child {
+    background: #f7f9fc;
+  }
+}
+@media (max-width: 820px) {
+  body .app:has(#supplierAccount) {
+    display: block;
+  }
+  body .app:has(#supplierAccount) .brand {
+    height: 47px;
+    padding: 0 12px;
+  }
+  body
+    .app:has(#supplierAccount)
+    :is(.brand span, .menu-group summary, .menu-group:not(.has-selected), .crumb) {
+    display: none;
+  }
+  body .app:has(#supplierAccount) .grouped-nav {
+    padding: 5px;
+    overflow: auto;
+  }
+  body .app:has(#supplierAccount) .menu-group {
+    margin: 0;
+  }
+  body .app:has(#supplierAccount) .menu-children {
+    display: flex;
+    padding: 0;
+    white-space: nowrap;
+  }
+  body .app:has(#supplierAccount) .grouped-nav .menu-link {
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+  body .app:has(#supplierAccount) .topbar {
+    min-height: 52px;
+    justify-content: flex-end;
+    padding: 7px 12px;
+  }
+  body .app:has(#supplierAccount) .topbar select {
+    min-width: 125px;
+    padding: 7px;
+  }
+  body .app:has(#supplierAccount) .content {
+    padding: 14px 12px;
+  }
+  body .app:has(#supplierAccount) .heading h1 {
+    font-size: 21px;
+  }
+  body .app:has(#supplierAccount) .heading > div {
+    min-width: min(100%, 260px);
+  }
+  #modal .formbody,
+  #batchUpload .formbody {
+    padding: 14px 16px;
+  }
+  #modal .grid,
+  #batchUpload .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #modal .grid :is(input, select),
+  #batchUpload .grid input {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #pictureGrid {
+    gap: 8px;
+  }
+  #pictureGrid .photo-cell img {
+    height: 95px;
+  }
+  #pictureGrid .pic-actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 540px) {
+  body .app:has(#supplierAccount) .heading > div {
+    flex-basis: 100%;
+  }
+  body .app:has(#supplierAccount) .scroll td:last-child,
+  body .app:has(#supplierAccount) .scroll th:last-child {
+    position: static;
+    box-shadow: none;
+  }
+  body .app:has(#supplierAccount) .filters label {
+    flex-basis: 120px;
+  }
+  body .app:has(#supplierAccount) .tools button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  #modal .grid,
+  #batchUpload .grid {
+    grid-template-columns: 1fr;
+  }
+  #modal .modalhead,
+  #modal .modalfoot,
+  #batchUpload .modalhead,
+  #batchUpload .modalfoot {
+    padding: 10px 14px;
+  }
+  #pictureGrid .photo-cell img {
+    height: 86px;
+  }
+  #pictureGrid .photo-add {
+    min-height: 128px;
+    font-size: 12px;
+    padding: 4px;
+  }
+  #pictureGrid .photo-add small {
+    font-size: 11px;
+  }
+  #pictureGrid .photo-cell span {
+    font-size: 10px;
+    padding: 2px 5px;
+    top: 2px;
+    left: 2px;
+  }
+  #pictureGrid .pic-actions {
+    gap: 3px;
+  }
+  #pictureGrid .pic-actions button {
+    padding: 3px 1px;
+  }
+}
