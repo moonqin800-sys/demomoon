@@ -55,26 +55,24 @@
       batch = date.replaceAll('-', '');
     const created = day(new Date(+now - 9 * 86400000)) + ' 10:16:28';
     const initial = { by: '活动运营', created, updated: created, enabled: true };
-    const white = activities
-      .slice(0, 9)
-      .map(({ code, name }, i) => ({
-        ...initial,
-        code,
-        name,
-        id: 'w' + i,
-        enabled: i !== 8,
-        note: [
-          '冬季常规发货',
-          '会员赠礼',
-          '抽奖奖品',
-          '全国主题活动',
-          '转段活动',
-          '派样活动',
-          '新客活动',
-          '积分兑换',
-          '待确认活动档期',
-        ][i],
-      }));
+    const white = activities.slice(0, 9).map(({ code, name }, i) => ({
+      ...initial,
+      code,
+      name,
+      id: 'w' + i,
+      enabled: i !== 8,
+      note: [
+        '冬季常规发货',
+        '会员赠礼',
+        '抽奖奖品',
+        '全国主题活动',
+        '转段活动',
+        '派样活动',
+        '新客活动',
+        '积分兑换',
+        '待确认活动档期',
+      ][i],
+    }));
     const black = [
       [0, 'gift', 1, '赠品更换中'],
       [1, 'material', 4, '物料编码待复核'],
@@ -144,6 +142,7 @@
         register: String(18800000001 + i),
         region: regions[i % regions.length],
         filled: time(fillAt),
+        availableOn: date,
         parts:
           g === 2
             ? [
@@ -180,7 +179,13 @@
         a,
         g,
         i === 4 || i === 12 || i === 17
-          ? { status: '已下发', sentAt: time(new Date(+now - 60000 * (20 - i))) }
+          ? {
+              status: '已下发',
+              execution: 'LSM' + batch + '01',
+              sentAt: time(
+                new Date(Math.max(Date.parse(date + 'T00:00:00+08:00'), +now - 60000 * (20 - i))),
+              ),
+            }
           : i === 7
             ? { status: '下发失败', error: '发货商未受理，请在原物流管理入口处理' }
             : i === 15
@@ -198,7 +203,8 @@
     add(0, 0, { source: 'ToC' });
     add(0, 0, { source: 'ToB' });
     add(0, 3, { shipper: '睿思' });
-    for (const shipper of ['美泰', '中信', '好孩子', 'Hape']) add(3, 1, { dept: 'Digital-CRM', shipper });
+    for (const shipper of ['美泰', '中信', '好孩子', 'Hape'])
+      add(3, 1, { dept: 'Digital-CRM', shipper });
     for (const hold of ['已取消', '已拦截', '总部禁发', '暂停下发']) add(1, 5, { hold });
     return {
       version: 1,

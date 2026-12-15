@@ -4969,7 +4969,7 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
       for (const file of ['selection/jszip.min','lsm/data','lsm/core','lsm/excel','lsm/app']) {
         const script = document.createElement('script');
         script.async = false;
-        script.src = `assets/${file}.js?v=20261215-254`;
+        script.src = `assets/${file}.js?v=20261215-255`;
         script.onerror = () => lsmHost.textContent = '页面资源加载失败，请刷新重试。';
         document.body.append(script);
       }
