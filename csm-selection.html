@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>活动选品 · CSM管理后台</title>
+    <link rel="stylesheet" href="assets/selection/gallery.css?v=250" />
+    <script src="assets/selection/gallery.js?v=250" defer></script>
+    <link rel="stylesheet" href="assets/selection/style.css?v=253" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" style="font-size: 11px; flex-shrink: 0">logo</div>
+          <div>
+            <strong>管理后台</strong>
+            <span>配置中心</span>
+          </div>
+        </div>
+        <nav class="nav grouped-nav" aria-label="后台导航">
+          <details class="menu-group" open>
+            <summary>CSM管理后台</summary>
+            <div class="menu-children">
+              <a class="menu-link" href="brand-gift-management.html">品牌方赠品管理</a
+              ><a class="menu-link" href="csm-selection.html?v=253">活动选品</a
+              ><a class="menu-link" href="csm-selection.html?view=review&amp;v=253">品牌方赠品审核</a
+              ><a class="menu-link" href="brand-management.html">赠品品牌商</a
+              ><a class="menu-link" href="csm-activity-management.html">活动管理</a>
+            </div>
+          </details>
+          <details class="menu-group" open>
+            <summary>IDream管理后台</summary>
+            <div class="menu-children">
+              <a class="menu-link" href="gift-admin-prototype.html?menu=activityManage">IDream活动管理</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=giftBinding">活动绑定赠品管理</a
+              ><a class="menu-link" href="activity-expiry-reminder.html">活动到期提醒</a>
+              <details class="allocation-submenu" open>
+                <summary>首发量管理</summary>
+                <a class="menu-link" href="gift-admin-prototype.html?menu=firstAllocation">库存导入管理</a
+                ><a class="menu-link" href="gift-admin-prototype.html?menu=inventoryPrecheck">区域配额预检</a>
+              </details>
+              <a class="menu-link" href="gift-admin-prototype.html?menu=crossBorder">跨境订单录入管理</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=receipts">小票识别管理</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=banner">会员服务轮播图管理</a>
+            </div>
+          </details>
+          <details class="menu-group" open>
+            <summary>elearning管理后台</summary>
+            <div class="menu-children">
+              <a class="menu-link" href="gift-admin-prototype.html?menu=aiQuery">AI扫码识别查询</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=bdQuota">BD渠道妈妈粉月度配额管理</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=privacy">隐私条款管理</a
+              ><a class="menu-link" href="gift-admin-prototype.html?menu=fsgStores">FSG门店查询</a>
+            </div>
+          </details>
+          <details class="menu-group" open>
+            <summary>TNT管理后台</summary>
+            <div class="menu-children">
+              <a class="menu-link" href="gift-admin-prototype.html?menu=reports">质检报告管理</a>
+            </div>
+          </details>
+        </nav>
+      </aside>
+      <main>
+        <header id="bar"></header>
+        <div id="content"></div>
+      </main>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <script src="assets/selection/photos.js"></script>
+    <script src="assets/selection/domain.js?v=253"></script>
+    <script src="assets/selection/jszip.min.js"></script>
+    <script src="assets/selection/export.js?v=253"></script>
+    <script src="assets/selection/app.js?v=253"></script>
+  </body>
+</html>
