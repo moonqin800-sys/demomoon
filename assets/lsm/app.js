@@ -40,7 +40,7 @@
     `<button type="button" data-op="${act}" class="${cls}" ${extra}>${icon(ico)}${text}</button>`;
   const opt = (v, t, s = false) => `<option value="${esc(v)}"${s ? ' selected' : ''}>${esc(t)}</option>`;
   const tag = (t) =>
-    `<span class="tag ${{ 已下发: 'good', 库存充足: 'good', 启用: 'good', 可下发: 'blue', 下发中: 'blue', 库存不足: 'amber', 下发失败: 'bad', 库存未知: 'amber', 待复核: 'amber' }[t] || ''}">${esc(t)}</span>`;
+    `<span class="tag ${{ 全部成功: 'good', 部分失败: 'amber', 全部失败: 'bad', 已受理: 'good', 待核实: 'amber', 已下发: 'good', 库存充足: 'good', 启用: 'good', 可下发: 'blue', 下发中: 'blue', 库存不足: 'amber', 下发失败: 'bad', 库存未知: 'amber', 待复核: 'amber' }[t] || ''}">${esc(t)}</span>`;
   const datalist = (id, items) =>
     `<datalist id="${id}">${items.map((a) => opt(a.code, a.name)).join('')}</datalist>`;
   const codeLine = (name, code) => `${esc(name)}<span class="code">${esc(code)}</span>`;
@@ -96,7 +96,11 @@
     gift: '赠品编码/名称',
     batch: '批次号',
     phone: '收货人手机号',
-    status: '下发状态',
+    stock: '库存状态',
+    date: '日期',
+    execution: '任务号',
+    shipper: '发货商',
+    dept: '部门',
     register: '注册人手机号',
     region: '物流省市区',
     logistics: '物流ID',
@@ -117,41 +121,23 @@
     const ac = field('activity', '输入代码或名称', null, null, 'activities');
     const gift = field('gift', '输入编码或名称', null, null, 'gifts');
     const state = field('enabled', '全部状态', ['启用', '停用']);
-    const areas = [
-      ...new Set(
-        D.regions.flatMap((r) => {
-          const [a, b] = r.split(' / ');
-          return [a, `${a} / ${b}`, r];
-        }),
-      ),
-    ].sort();
-    const controls = dispatch
+    const controls = black
       ? ac +
+        field('kind', '全部类型', Object.entries(C.kinds)) +
+        state +
         gift +
-        field('batch', '请输入批次号') +
-        field('phone', '请输入手机号', null, '批量手机号') +
-        field('status', '全部状态', ['可下发', '下发中', '已下发', '下发失败']) +
-        field('register', '请输入手机号') +
-        field('region', '全部省份 / 城市 / 区县', areas) +
-        field('logistics', '请输入物流ID', null, '批量物流ID') +
-        field('type', '全部类型', [...new Set(D.activities.map((a) => a.type))])
-      : black
-        ? ac +
-          field('kind', '全部类型', Object.entries(C.kinds)) +
-          state +
-          gift +
-          field('material', '请输入物料号') +
-          field('review', '全部标记', ['待复核', '缺少备注', '历史地址异常'])
-        : ac + state;
-    const foot = `<div class="query-footer">${dispatch ? `<span class="hint">${icon('info')}仅展示通过名单校验的物流，已排除全部 ToC、ToB 订单。</span>` : ''}<button type="submit" class="primary">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div>`;
+        field('material', '请输入物料号') +
+        field('review', '全部标记', ['待复核', '缺少备注', '历史地址异常'])
+      : ac + state;
+    const foot = `<div class="query-footer"><button type="submit" class="primary">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div>`;
     return `<form id="search" class="box"><div class="filters ${view}">${controls}${view === 'white' ? foot : ''}</div>${view !== 'white' ? foot : ''}</form>`;
   }
-  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261215-254">
+  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261215-255">
     <nav class="nav-mobile">${Object.entries(pages)
       .map(([k, [v, t]]) => `<a href="?menu=${k}"${v === view ? ' aria-current="page"' : ''}>${t}</a>`)
       .join('')}</nav>
     <div class="heading"><div class="heading-left"><h1>${title}</h1><span class="demo">演示环境</span></div><div class="row">${dispatch ? btn('history', '下发记录', 'link') : ''}${btn('restore', '恢复演示数据', 'link subtle', 'reset')}</div></div>
-    ${searchForm()}<div id="banner" aria-live="polite"></div><section class="box data-panel" aria-label="${title}查询结果"><div class="tools" id="tools"></div><div id="data"></div><div class="foot" id="pager"></div></section>
+    ${dispatch ? '<nav class="box states" id="states" aria-label="下发状态"></nav><section id="jobs" class="box" hidden></section>' : ''}<div id="query-area">${dispatch ? '' : searchForm()}</div><div id="banner" aria-live="polite"></div><section class="box data-panel" aria-label="${title}查询结果"><div class="tools" id="tools"></div><div id="selection" hidden></div><div id="data"></div><div class="foot" id="pager"></div></section>
     <p class="sm-note" id="footerNote"></p><div id="lists"></div><div id="toast" role="status" class="toast" hidden></div>
     <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>`;
   const modal = $('dialog');
@@ -181,7 +167,8 @@
     `<div class="scroll ${cls}" tabindex="0"><table style="min-width:${columns.reduce((n, c) => n + c[1], 0)}px"><colgroup>${columns.map((c) => `<col style="width:${c[1]}px">`).join('')}</colgroup><thead><tr>${columns.map((c) => `<th scope="col" class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${body.map((line) => `<tr>${line.map((v, i) => `<td class="${columns[i][2] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function masterActivities() {
     const all = new Map();
-    for (const r of [...D.activities, ...db.white, ...db.black]) if (!r.sample) all.set(C.norm(r.code), r);
+    for (const r of [...D.activities, ...db.white, ...db.black])
+      if (!r.sample) all.set(C.norm(r.code), r);
     return [...all.values()];
   }
   function listTable(slice) {
@@ -238,44 +225,260 @@
       'main-table ' + view,
     );
   }
-  function ordersTable(slice) {
-    const columns = [
-      ['物流ID', 100, 'pin'],
-      ['活动名称 / 代码', 160],
-      ['赠品名称 / 编号', 150],
-      ['发货商', 82],
-      ['物料号', 96],
-      ['数量', 64, 'number'],
-      ['可用库存', 88, 'number'],
-      ['库存状态', 106],
-      ['下发状态', 106],
-      ['部门', 164],
-      ['批次号', 138],
-      ['物料乘数', 90, 'number'],
-      ['下发时间', 165],
-    ];
+  const selected = new Set();
+  const tabFilters = { ready: { date: D.day() }, sent: { date: D.day() } };
+  let dayKey = D.day(),
+    tab = db.pending ? 'running' : 'ready',
+    groups = [],
+    orders = [],
+    today = [],
+    queriedAt,
+    completed,
+    submitting = false;
+  function dispatchSearch() {
+    const sent = tab === 'sent';
+    const choices = (key) => [...new Set(db.orders.map((o) => o[key]))];
+    const date = `<label><span>${sent ? '成功日期' : '可下发日期'}</span><input type="date" name="date" id="filter-date" value="${D.day()}" max="${D.day()}" required></label>`;
+    return `<form id="search" class="box dispatch-form"><div class="filters dispatch">${date}
+    ${field('activity', '代码或名称', null, null, 'activities')}${field('gift', '编号或名称', null, null, 'gifts')}
+    ${sent ? field('execution', '输入任务号') : field('stock', '全部库存', ['库存充足', '库存不足', '库存未知', '无需校验'])}
+    ${field('shipper', '全部发货商', choices('shipper'))}${field('batch', '输入批次号')}
+    ${field('dept', '全部部门', choices('dept'))}${field('material', '输入物料号')}
+    ${field('logistics', '输入物流ID', null, '批量物流ID')}${field('type', '全部类型', choices('type'))}
+    ${field('phone', '输入手机号', null, '批量手机号')}${field('register', '输入手机号')}
+    ${field('region', '全部地区', [...new Set(D.regions.flatMap((r) => [r.split(' / ')[0], r.split(' / ').slice(0, 2).join(' / '), r]))])}</div>
+    <div class="query-footer"><span class="hint">${icon('info')}${sent ? '按发货商受理成功日期查询，导出包含成功汇总和明细。' : '今日一键下发覆盖今天全部可下发订单，不受筛选和勾选限制。'}</span>${btn('expand', '更多筛选', 'link', '', 'aria-expanded="false"')}<button class="primary" type="submit">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div></form>`;
+  }
+  function mountSearch() {
+    $('#query-area').innerHTML = tab === 'running' ? '' : dispatchSearch();
+    if (tab === 'running') return;
+    filters = tabFilters[tab];
+    const form = $('#search');
+    for (const [k, v] of Object.entries(filters))
+      if (form.elements.namedItem(k)) form.elements.namedItem(k).value = v;
+    if ([...form.querySelectorAll('label')].slice(4).some((l) => l.querySelector('input,select').value))
+      expandFields();
+  }
+  function expandFields() {
+    const expanded = $('#search').classList.toggle('expanded');
+    const b = $('[data-op="expand"]');
+    b.textContent = expanded ? '收起筛选' : '更多筛选';
+    b.setAttribute('aria-expanded', expanded);
+  }
+  function changeTab(next, reset = false) {
+    if (next === 'sent' && reset) tabFilters.sent = { date: D.day() };
+    tab = next;
+    page = 1;
+    db = read();
+    mountSearch();
+    render();
+  }
+  function navigation() {
+    const success = db.orders.filter((o) => o.status === '已下发' && o.sentAt.startsWith(dayKey));
+    $('#states').innerHTML =
+      [
+        ['ready', '可下发', today.length + ' 单'],
+        ['running', '下发中', db.pending ? '1 个任务' : '0 个任务'],
+        ['sent', '已下发', success.length + ' 单'],
+      ]
+        .map(([key, label, count]) =>
+          btn(
+            'tab',
+            `${label}<span>${count}</span>`,
+            'state-tab',
+            '',
+            `data-tab="${key}" aria-pressed="${tab === key}"`,
+          ),
+        )
+        .join('') + `<span class="today-label">今日 · ${dayKey}</span>`;
+  }
+  const checkbox = (key, name) => `<input type="checkbox" data-pick="${key}" aria-label="${esc(name)}">`;
+  const labels = (g) =>
+    [...g.labels].map(([k, v]) => tag(k) + (g.labels.size > 1 ? ` ${v} 单` : '')).join('<br>');
+  function stockRange(g) {
+    return g.available == null
+      ? '—'
+      : g.available === g.minAvailable
+        ? g.available
+        : `${g.minAvailable}–${g.available}`;
+  }
+  function missingParts(o) {
+    return plan.allocations
+      .get(o.id)
+      .deficits.map((p) => `${p.material} 缺 ${p.gap} 件`)
+      .join('、');
+  }
+  function productName(o) {
+    return (
+      o.parts?.map(([m]) => D.gifts.find((g) => g.material === m)?.name || m).join('、') || o.giftName
+    );
+  }
+  function groupTable(slice) {
     return table(
-      columns,
-      slice.map((r) => {
-        const a = plan.allocations.get(r.id);
+      [
+        [checkbox('page', '全选本页'), 44, 'pin select-cell'],
+        ['活动名称 / 代码', 153],
+        ['赠品名称 / 编号', 139],
+        ['发货商 / 部门', 123],
+        ['待下发单数', 91, 'number'],
+        ['赠品数量', 79, 'number'],
+        ['可用库存', 79, 'number'],
+        ['库存状态', 123],
+        ['物料号 / 产品名称', 132],
+        ['批次号', 125],
+      ],
+      slice.map((g) => {
+        const o = g.orders[0],
+          index = groups.indexOf(g);
         return [
-          btn('detail', esc(r.id), 'link record', '', `data-id="${r.id}"`),
-          codeLine(r.name, r.code),
-          codeLine(r.giftName, r.gift),
-          esc(r.shipper),
-          esc(r.material),
-          r.qty,
-          a.available ?? '—',
-          tag(a.label),
-          tag(r.status),
-          esc(r.dept),
-          esc(r.batch),
-          r.factor,
-          esc(r.sentAt || '—'),
+          checkbox(index, '选择' + o.name + ' ' + o.giftName + ' ' + g.orders.length + '单'),
+          codeLine(o.name, o.code),
+          codeLine(o.giftName, o.gift),
+          codeLine(o.shipper, o.dept),
+          btn('members', g.orders.length + ' 单', 'link record', '', 'data-index="' + index + '"'),
+          g.qty,
+          stockRange(g),
+          labels(g),
+          codeLine(o.material, productName(o)),
+          esc(o.batch),
         ];
       }),
+      'main-table dispatch groups',
+    );
+  }
+  function sentTable(slice) {
+    return table(
+      [
+        ['物流ID', 112, 'pin'],
+        ['成功时间 / 任务号', 175],
+        ['活动名称 / 代码', 163],
+        ['赠品名称 / 编号', 150],
+        ['发货商', 86],
+        ['成功数量', 90, 'number'],
+        ['物料号', 100],
+        ['部门', 145],
+        ['批次号', 145],
+      ],
+      slice.map((o) => [
+        btn('detail', esc(o.id), 'link record', '', `data-id="${esc(o.id)}"`),
+        codeLine(o.sentAt, o.execution || '历史下发'),
+        codeLine(o.name, o.code),
+        codeLine(o.giftName, o.gift),
+        esc(o.shipper),
+        o.qty,
+        esc(o.material),
+        esc(o.dept),
+        esc(o.batch),
+      ]),
       'main-table dispatch',
     );
+  }
+  function pickRows(key) {
+    if (key === 'page') return groups.slice((page - 1) * size, page * size).flatMap((g) => g.orders);
+    if (key.startsWith('id-')) return orders.filter((o) => o.id === key.slice(3));
+    return groups[Number(key)]?.orders || [];
+  }
+  function syncSelection() {
+    if (!dispatch || tab !== 'ready') return;
+    for (const el of ui.querySelectorAll('[data-pick]')) {
+      const list = pickRows(el.dataset.pick),
+        n = list.filter((o) => selected.has(o.id)).length;
+      el.checked = n > 0 && n === list.length;
+      el.indeterminate = n > 0 && n < list.length;
+      el.closest('tbody tr')?.classList.toggle('marked', n > 0);
+    }
+    const n = selected.size;
+    $('#tools').innerHTML =
+      `<div class="row">${btn('selected', `勾选下发（${n}）`, 'outline-send', 'send', db.pending || !n ? 'disabled' : '')}${btn('export', '查询导出', '', 'download', orders.length ? '' : 'disabled')}</div>
+    <div class="row"><span class="total-label">今日全部活动</span>${btn('dispatch', `今日一键下发（${today.length}）`, 'primary', 'send', db.pending || !today.length ? 'disabled' : '')}</div>`;
+    const stockCount = (type) => orders.filter((o) => plan.allocations.get(o.id).label === type).length;
+    $('#selection').innerHTML =
+      `<div class="row"><span>查询命中 <b>${orders.length}</b> 单</span><span>已选 <b>${n}</b> 单</span>${orders.length ? btn('selectAll', n === orders.length ? '取消全选' : `全选本次查询 ${orders.length} 单`, 'link') : ''}${n && n < orders.length ? btn('unpick', '清空已选', 'link') : ''}</div><div class="statline"><span class="warning">库存不足 <b>${stockCount('库存不足')}</b> 单</span><span>库存未知 <b>${stockCount('库存未知')}</b> 单</span></div>`;
+  }
+  function members(index) {
+    const g = groups[index],
+      first = g.orders[0];
+    show(
+      '待下发物流明细',
+      `<p>${esc(first.name)} · ${esc(first.giftName)} · ${g.orders.length} 单</p>` +
+        table(
+          [
+            ['选择', 54],
+            ['物流ID', 110],
+            ['填址时间', 164],
+            ['赠品数量', 88, 'number'],
+            ['可用库存', 86, 'number'],
+            ['库存状态', 106],
+          ],
+          g.orders.map((o) => {
+            const a = plan.allocations.get(o.id);
+            return [
+              checkbox('id-' + esc(o.id), '勾选物流单 ' + o.id),
+              btn('detail', esc(o.id), 'link record', '', `data-id="${esc(o.id)}"`),
+              esc(o.filled),
+              o.qty,
+              a.available ?? '—',
+              tag(a.label),
+            ];
+          }),
+        ) +
+        `<p class="sm-note">选择即时生效，点击物流 ID 可查看收货与物料明细。</p>`,
+      btn('close', '完成', 'primary'),
+      'wide',
+    );
+    syncSelection();
+  }
+  function renderDispatch() {
+    today = C.candidates(db);
+    navigation();
+    const running = tab === 'running',
+      sent = tab === 'sent';
+    $('.data-panel').hidden = running;
+    $('#jobs').hidden = !running;
+    $('#selection').hidden = tab !== 'ready';
+    $('#banner').innerHTML = '';
+    $('#footerNote').textContent = '';
+    if (running) {
+      $('#data').replaceChildren();
+      $('#tools').replaceChildren();
+      $('#selection').replaceChildren();
+      renderJob();
+      schedule();
+      return;
+    }
+    $('#jobs').replaceChildren();
+    if (db.pending)
+      $('#banner').innerHTML =
+        `<div class="banner"><span class="hint"><span class="busy"></span>正在下发 ${db.pending.ids.length} 单</span>${btn('progress', '查看进度', 'link')}</div>`;
+    else if (completed)
+      $('#banner').innerHTML =
+        `<div class="banner"><span>任务已完成 · 成功 ${completed.success} 单，失败 ${completed.failed.length} 单</span><div class="row">${btn('lastResult', completed.failed.length ? '查看失败明细' : '查看任务详情', 'link')}${sent ? '' : btn('receipts', '查看已下发', 'link')}</div></div>`;
+    if (!sent && !db.pending && !db.orders.some((o) => C.availableDay(o) === dayKey)) {
+      $('#banner').innerHTML =
+        `<div class="banner"><span>本机仅有历史演示订单，可按日期查询。载入今日样例会保留已有名单、库存和记录。</span>${btn('demoToday', '载入今日演示单', 'link')}</div>`;
+    }
+    const result = C.dispatchQuery(db, filters, sent);
+    orders = result.rows;
+    groups = result.groups || [];
+    rows = sent ? orders : groups;
+    plan = result.plan;
+    queriedAt = D.time();
+    if (sent) {
+      $('#tools').innerHTML =
+        `<div class="statline"><span>下发成功 <b>${orders.length}</b> 单</span><span>赠品合计 <b>${C.sum(orders)}</b> 份</span></div>${btn('daily', '已下发导出', 'primary', 'download', orders.length ? '' : 'disabled')}`;
+    } else {
+      const ids = new Set(orders.map((o) => o.id));
+      for (const id of selected) if (!ids.has(id)) selected.delete(id);
+    }
+    $('#footerNote').textContent =
+      (sent
+        ? '按发货商、赠品、物料、部门汇总，另附成功明细。'
+        : '点击待下发单数查看或勾选明细。可用库存显示各单按填址顺序分配前的可用份数范围，提交前重新核算。') +
+      ' 查询时间 ' +
+      queriedAt +
+      (volatile ? ' 当前无法使用本地存储，刷新后数据将重置。' : '');
+    paginate();
+    schedule();
   }
   function paginate() {
     const n = Math.max(1, Math.ceil(rows.length / size));
@@ -283,53 +486,40 @@
     const slice = rows.slice((page - 1) * size, page * size);
     $('#data').innerHTML = slice.length
       ? dispatch
-        ? ordersTable(slice)
+        ? tab === 'sent'
+          ? sentTable(slice)
+          : groupTable(slice)
         : listTable(slice)
       : `<div class="empty"><h3>暂无符合条件的${dispatch ? '物流单' : '名单记录'}</h3>${btn('clear', '重置查询条件', 'link')}</div>`;
+    syncSelection();
     const nums = [...new Set([1, page - 1, page, page + 1, n])]
       .filter((i) => i > 0 && i <= n)
       .sort((a, b) => a - b);
     $('#pager').innerHTML =
-      `<span>共 ${rows.length} 条${dispatch ? ' · 一键下发覆盖本次查询的全部分页' : ''}</span><div class="pg"><select id="size" aria-label="每页条数">${[10, 20, 50, 100].map((v) => opt(v, v + ' 条/页', v === size)).join('')}</select>${btn('prev', '', '', 'left', `aria-label="上一页"${page === 1 ? ' disabled' : ''}`)}${nums.map((v, i) => (v - nums[i - 1] > 1 ? ' … ' : '') + btn('page', v, v === page ? 'current' : '', '', `data-page="${v}"${v === page ? ' aria-current="page"' : ''}`)).join('')}${btn('next', '', '', 'right', `aria-label="下一页"${page === n ? ' disabled' : ''}`)}</div>`;
+      `<span>共 ${rows.length} 条${dispatch && tab === 'ready' ? '汇总 · ' + orders.length + ' 单' : ''}</span><div class="pg"><select id="size" aria-label="每页条数">${[10, 20, 50, 100].map((v) => opt(v, v + ' 条/页', v === size)).join('')}</select>${btn('prev', '', '', 'left', `aria-label="上一页"${page === 1 ? ' disabled' : ''}`)}${nums.map((v, i) => (v - nums[i - 1] > 1 ? ' … ' : '') + btn('page', v, v === page ? 'current' : '', '', `data-page="${v}"${v === page ? ' aria-current="page"' : ''}`)).join('')}${btn('next', '', '', 'right', `aria-label="下一页"${page === n ? ' disabled' : ''}`)}</div>`;
   }
   function render() {
-    rows = C.query(db, view, filters);
-    plan = dispatch ? C.allocate(rows, db.stock) : null;
     $('#lists').innerHTML = datalist('activities', masterActivities()) + datalist('gifts', D.gifts);
-    const pending = db.pending,
-      review = db.black.filter((r) => r.review).length;
+    if (dispatch) return renderDispatch();
+    rows = C.query(db, view, filters);
+    const review = db.black.filter((r) => r.review).length;
     let banner = '';
-    if (dispatch && pending)
-      banner = `<span class="hint"><span class="busy"></span>正在下发 ${pending.ids.length} 张物流单，完成后将自动更新。</span>`;
     if (black && review)
       banner = `<span class="hint">${icon('info')}${review} 条记录待复核，已停用。可按复核标记筛选，核实后再启用。</span>${btn('review', '查看待复核', 'link')}`;
     $('#banner').innerHTML = banner ? `<div class="banner">${banner}</div>` : '';
     const disabled = rows.length ? '' : 'disabled';
-    const ops = dispatch
-      ? btn(
-          'dispatch',
-          '一键下发物流',
-          'primary',
-          'send',
-          pending || !plan.pending.length ? 'disabled' : '',
-        ) +
-        btn('export', '查询导出', '', 'download', disabled) +
-        btn('daily', '当日下发成功导出', '', 'sheet', 'title="按成功日期汇总今天全部下发成功记录"')
-      : btn('add', black ? '新增黑名单' : '新增白名单', 'primary', 'plus') +
-        (black
-          ? btn('import', '批量导入', '', 'upload') + btn('template', '下载模板', '', 'download')
-          : '') +
-        btn('export', '导出', '', 'download', disabled);
-    const stats = dispatch
-      ? `<span>待下发 <b>${plan.pending.length}</b> 单</span><span class="warning">库存不足 <b>${plan.short.length}</b> 单</span><span>库存未知 <b>${plan.unknown.length}</b> 单</span>`
-      : `<span>已启用 <b>${rows.filter((r) => r.enabled).length}</b> 条</span><span>已停用 <b>${rows.filter((r) => !r.enabled).length}</b> 条</span>`;
+    const ops =
+      btn('add', black ? '新增黑名单' : '新增白名单', 'primary', 'plus') +
+      (black
+        ? btn('import', '批量导入', '', 'upload') + btn('template', '下载模板', '', 'download')
+        : '') +
+      btn('export', '导出', '', 'download', disabled);
+    const stats = `<span>已启用 <b>${rows.filter((r) => r.enabled).length}</b> 条</span><span>已停用 <b>${rows.filter((r) => !r.enabled).length}</b> 条</span>`;
     $('#tools').innerHTML = `<div class="row">${ops}</div><div class="statline">${stats}</div>`;
     $('#footerNote').textContent =
-      (dispatch
-        ? '点击物流ID查看明细。库存按填址先后整单分配。下发仅作模拟。'
-        : black
-          ? '赠品和物料仅在指定活动内禁发。黑名单优先于白名单。历史样例已脱敏，导入文件只在本地解析。'
-          : '只允许启用的活动进入一键下发物流，仍须通过黑名单及固定禁发规则校验。') +
+      (black
+        ? '赠品和物料仅在指定活动内禁发。黑名单优先于白名单。历史样例已脱敏，导入文件只在本地解析。'
+        : '只允许启用的活动进入一键下发物流，仍须通过黑名单及固定禁发规则校验。') +
       (volatile ? ' 当前无法使用本地存储，刷新后数据将重置。' : '');
     paginate();
     schedule();
@@ -341,7 +531,12 @@
   }
   function search() {
     db = read();
+    if (dispatch && tab === 'running') return render();
     filters = collect();
+    if (dispatch) {
+      tabFilters[tab] = filters;
+      selected.clear();
+    }
     page = 1;
     render();
   }
@@ -352,9 +547,11 @@
         .join(' · ') || '全部符合条件的物流'
     );
   }
+  function sameFilters(a, b) {
+    return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
+  }
   function checkFresh() {
-    if (JSON.stringify(collect()) !== JSON.stringify(filters))
-      throw Error('筛选条件已修改，请先点击查询。');
+    if (!sameFilters(collect(), filters)) throw Error('筛选条件已修改，请先点击查询。');
     if (read().revision !== db.revision) {
       search();
       throw Error('数据已更新，请核对查询结果后再操作。');
@@ -378,8 +575,8 @@
     search();
   }
   function detail(id) {
-    const o = rows.find((x) => x.id === id),
-      a = plan.allocations.get(id);
+    const o = orders.find((x) => x.id === id),
+      a = plan?.allocations.get(id) ?? { label: '已完成', available: null, parts: [] };
     const fields = [
       ['物流ID', o.id],
       ['批次号', o.batch],
@@ -426,28 +623,58 @@
       'wide',
     );
   }
-  function dispatchDialog() {
-    checkFresh();
-    if (db.pending || !plan.pending.length) return;
-    confirmScope = { revision: db.revision, ids: plan.pending.map((o) => o.id) };
-    const { pending, ready, short, unknown, gaps, eligible } = plan;
+  const modeName = (b) =>
+    b.mode === 'today' ? '今日一键下发' : b.mode === 'selected' ? '勾选下发' : '历史批次';
+  function dispatchDialog(mode) {
+    if (mode === 'selected') checkFresh();
+    const live = read();
+    if (live.pending) throw Error('已有下发任务正在执行，请稍后再试。');
+    const todayMode = mode === 'today';
+    const pool = todayMode ? C.candidates(live) : orders.filter((o) => selected.has(o.id));
+    if (!pool.length) {
+      db = live;
+      render();
+      throw Error('当前范围没有可下发订单。');
+    }
+    const matched = new Set(orders.map((o) => o.id));
+    const outside = pool.filter((o) => !matched.has(o.id));
+    const activities = new Map();
+    for (const o of pool) activities.set(o.name, (activities.get(o.name) || 0) + 1);
+    const scopeInfo = todayMode
+      ? `<p class="note warn"><b>本次将核对今日全部 ${pool.length} 单，忽略筛选和勾选。</b><br>当前查询 ${orders.length} 单，已选 ${selected.size} 单。本次包含查询范围外的 ${outside.length} 单。</p>`
+      : `<p>仅处理本次勾选的 <b>${pool.length}</b> 单 · ${esc(scope())}</p>`;
+    confirmScope = {
+      mode,
+      revision: live.revision,
+      day: D.day(),
+      ids: pool.map((o) => o.id),
+      plan: C.allocate(pool, live.stock),
+      scopeInfo:
+        scopeInfo +
+        `<details class="log"><summary>查看本次覆盖的 ${activities.size} 个活动</summary>${[...activities].map(([name, count]) => `${esc(name)} · ${count} 单`).join('<br>')}</details>`,
+    };
+    reviewScope();
+  }
+  function reviewScope() {
+    const { pending, ready, short, unknown, gaps, eligible } = confirmScope.plan;
     const body =
       metrics([
-        ['待下发物流单', pending.length],
-        ['可整单下发', ready.length, 'good'],
+        ['本次核对', pending.length],
+        ['可正常提交', ready.length, 'good'],
         ['库存不足', short.length, 'amber'],
         ['库存未知', unknown.length, 'amber'],
       ]) +
-      `<p><b>本次查询全部 ${Math.ceil(rows.length / size)} 页</b> · ${esc(scope())}</p><p class="muted">共 ${rows.length} 单，待下发 ${pending.length} 单、${C.sum(pending)} 份赠品。已处理的物流单会自动跳过。</p>` +
+      confirmScope.scopeInfo +
+      `<p class="muted">共 ${C.sum(pending)} 份赠品。无需校验库存的物流单可正常提交。</p>` +
       (short.length
         ? `<h3>库存不足明细</h3>${table(
             [
-              ['物料号', 92],
-              ['赠品名称', 181],
-              ['部门', 114],
-              ['需求数量', 87, 'number'],
-              ['可用库存', 87, 'number'],
-              ['缺口数量', 87, 'number'],
+              ['物料号', 90],
+              ['赠品名称', 160],
+              ['部门', 120],
+              ['需求件数', 84, 'number'],
+              ['可用件数', 84, 'number'],
+              ['缺口件数', 84, 'number'],
             ],
             gaps.map((g) => [
               esc(g.material),
@@ -457,77 +684,107 @@
               g.available,
               `<b class="red">${g.gap}</b>`,
             ]),
-          )}<p class="sm-note">按填址时间从早到晚分配，库存不足的整单暂缓，继续分配后续订单。套组按组件合计需求。</p>`
+          )}<p class="sm-note">按填址先后整单分配，套组按组件合计需求。全部下发将包含缺货的 ${short.length} 单。</p>`
         : '') +
       (unknown.length
-        ? `<p class="note warn">${unknown.length} 单库存未知，本次暂缓下发。物流ID ${unknown.map((o) => esc(o.id)).join('、')}</p>`
-        : '') +
-      (short.length
-        ? `<p class="note">按库存可下发 <b>${ready.length}</b> 单。选择全部下发将包含缺货的 ${short.length} 单，共 <b>${eligible.length}</b> 单。</p>`
+        ? `<p class="note warn">库存未知 ${unknown.length} 单，本次暂缓。物流 ID ${unknown.map((o) => esc(o.id)).join('、')}</p>`
         : '');
     show(
-      '确认一键下发物流',
+      '确认' + modeName(confirmScope),
       body,
       btn('close', '取消') +
-        (short.length
-          ? btn('force', '全部下发') +
-            btn('send', '仅下发库存充足的订单', 'primary', '', ready.length ? '' : 'disabled')
-          : btn('send', `确认下发 ${ready.length} 单`, 'primary', '', ready.length ? '' : 'disabled')),
+        (short.length ? btn('force', `全部下发 ${eligible.length} 单`) : '') +
+        btn(
+          'send',
+          short.length ? `仅下发库存满足的 ${ready.length} 单` : `确认下发 ${ready.length} 单`,
+          'primary',
+          '',
+          ready.length ? '' : 'disabled',
+        ),
       'wide',
     );
   }
   function forceDialog() {
+    const { eligible, short, unknown } = confirmScope.plan;
     show(
       '确认强制下发',
-      `<p>即将提交 <b>${plan.eligible.length}</b> 张物流单，其中 <b class="red">${plan.short.length} 单库存不足</b>。</p><p class="note critical">缺货物料可能无法按时发货。库存未知的 ${plan.unknown.length} 单仍将暂缓，禁发与重复下发限制仍然有效。</p>`,
-      btn('dispatch', '返回核对') + btn('forceSend', '确认强制下发', 'danger'),
+      `<p>${modeName(confirmScope)} · 即将提交 <b>${eligible.length}</b> 单，其中 <b class="red">库存不足 ${short.length} 单</b>。</p><p class="note critical">缺货赠品可能延迟发货。库存未知 ${unknown.length} 单仍将暂缓，禁发和防重复校验继续生效。</p>`,
+      btn('reviewScope', '返回核对') + btn('forceSend', '确认强制下发', 'danger'),
     );
   }
   const lock = (fn) =>
     navigator.locks?.request ? navigator.locks.request(storageKey, fn) : Promise.resolve().then(fn);
-  let submitting = false;
   async function submit(force) {
     if (submitting || !confirmScope) return;
     submitting = true;
     try {
       await lock(() => {
-        const live = read();
+        const live = read(),
+          { ids, mode, revision, day } = confirmScope;
         if (
-          live.revision !== confirmScope.revision ||
-          JSON.stringify(collect()) !== JSON.stringify(filters)
+          live.revision !== revision ||
+          day !== D.day() ||
+          (mode === 'selected' && !sameFilters(collect(), filters))
         ) {
+          const n =
+            mode === 'today'
+              ? C.candidates(live).length
+              : C.dispatchQuery(live, filters).rows.filter((o) => selected.has(o.id)).length;
           close();
-          search();
-          throw Error('名单、库存或物流状态已变化，请重新确认下发。');
+          db = live;
+          render();
+          confirmScope = null;
+          throw Error(`名单、库存或物流状态已变化，原核对 ${ids.length} 单，当前 ${n} 单，请重新确认。`);
         }
-        C.start(live, confirmScope.ids, force);
+        C.start(live, ids, force, Date.now(), { mode, duration: 12000 });
         write(live);
         confirmScope = null;
+        selected.clear();
+        completed = null;
         close();
-        render();
+        changeTab('running');
       });
     } finally {
       submitting = false;
     }
   }
-  function schedule() {
-    clearTimeout(finishTimer);
-    if (!db.pending) return;
-    const id = db.pending.id;
-    finishTimer = setTimeout(
-      () =>
-        lock(() => {
-          const fresh = read(),
-            res = C.finish(fresh);
-          if (res) write(fresh);
-          else db = fresh;
-          render();
-          if (res?.id === id && dispatch && !modal.open) resultDialog(res);
-        }).catch((e) => toast(e.message, true)),
-      Math.max(20, db.pending.due - Date.now() + 10),
-    );
+  function historyTable() {
+    return db.history.length
+      ? table(
+          [
+            ['下发任务号', 158],
+            ['完成时间', 160],
+            ['下发方式', 129],
+            ['任务结果', 94],
+            ['提交', 65],
+            ['成功', 65],
+            ['失败', 65],
+            ['暂缓', 65],
+            ['操作', 100],
+          ],
+          db.history.map((h, i) => [
+            esc(h.id),
+            esc(h.time),
+            codeLine(modeName(h), h.force ? '含缺货下发' : '按库存下发'),
+            !h.failed.length ? tag('全部成功') : h.success ? tag('部分失败') : tag('全部失败'),
+            h.ids.length,
+            h.success,
+            h.failed.length,
+            h.short + h.unknown,
+            btn('result', '查看结果', 'link', '', `data-index="${i}"`),
+          ]),
+        )
+      : '<div class="empty">暂无已完成任务</div>';
+  }
+  function history() {
+    show('下发记录', historyTable(), btn('close', '关闭'), 'large');
   }
   function resultDialog(r) {
+    if (!r) return;
+    const fails = new Set(r.failed);
+    const details = db.orders
+      .filter((o) => r.ids.includes(o.id))
+      .sort((a, b) => Number(fails.has(b.id)) - Number(fails.has(a.id)));
     show(
       '下发结果',
       metrics([
@@ -536,41 +793,133 @@
         ['缺货暂缓', r.short],
         ['库存未知暂缓', r.unknown],
       ]) +
-        `<p>${esc(r.time)} · ${r.force ? '全部下发' : '按库存下发'} · ${r.ids.length} 单</p>` +
+        `<p>${esc(r.id)} · ${modeName(r)} · ${esc(r.time)} · ${esc(r.operator || '活动运营')}</p>` +
         (r.failed.length
-          ? `<p class="note warn">发货商未受理，请在原物流管理入口处理。物流ID ${r.failed.map(esc).join('、')}</p>`
+          ? '<p class="note warn">失败订单已释放库存，请在原物流管理入口处理。</p>'
           : '') +
-        `<details class="log"><summary>查看本批次物流ID</summary>${r.ids.map(esc).join('、')}</details>`,
-      btn('close', '完成', 'primary'),
+        table(
+          [
+            ['物流 ID', 108],
+            ['活动名称', 145],
+            ['赠品', 126],
+            ['处理结果', 105],
+            ['失败原因', 215],
+          ],
+          details.map((o) => [
+            esc(o.id),
+            esc(o.name),
+            esc(o.giftName),
+            tag(fails.has(o.id) ? '下发失败' : '已下发'),
+            esc(o.error || '—'),
+          ]),
+        ),
+      btn('close', '关闭') +
+        (r.success
+          ? btn(
+              'receipts',
+              '查看已下发',
+              'primary',
+              '',
+              `data-task="${esc(r.id)}" data-date="${esc(r.time.slice(0, 10))}"`,
+            )
+          : ''),
       'wide',
     );
   }
-  function history() {
-    show(
-      '下发记录',
-      db.history.length
-        ? table(
-            [
-              ['下发时间', 162],
-              ['下发方式', 114],
-              ['成功', 64],
-              ['失败', 64],
-              ['暂缓', 64],
-              ['操作', 90],
-            ],
-            db.history.map((h, i) => [
-              esc(h.time),
-              h.force ? '全部下发' : '按库存下发',
-              h.success,
-              h.failed.length,
-              h.short + h.unknown,
-              btn('result', '查看结果', 'link', '', `data-index="${i}"`),
-            ]),
-          )
-        : '<div class="empty">暂无下发记录，完成一键下发后可在这里查看结果。</div>',
-      btn('close', '关闭'),
-      'wide',
+  function renderJob() {
+    const b = db.pending;
+    $('#jobs').innerHTML =
+      (b
+        ? `<div class="job-heading row"><h2>${modeName(b)}</h2>${tag('下发中')}<span class="muted">${esc(b.id)}</span></div>
+    <div class="job-meta row"><span>操作人　${esc(b.operator || '活动运营')}</span><span>开始时间　${esc(D.time(new Date(b.started ?? b.due - 1250)))}</span><span>${b.force ? '全部下发（含缺货）' : '按库存下发'}</span><span>暂缓 ${b.short + b.unknown} 单</span></div>
+    <div id="job-progress"></div><h3>任务明细</h3><div id="job-items"></div>`
+        : `<div class="job-empty"><h2>暂无执行中的任务</h2>${btn('ready', '返回可下发', 'link')}</div>`) +
+      `<h3>下发记录</h3>${historyTable()}`;
+    if (b) refreshProgress();
+  }
+  function refreshProgress() {
+    const b = db.pending,
+      { items, success, failed, remaining, done } = C.progress(db, b);
+    const percent = Math.floor((100 * done) / items.length),
+      numUnknown = items.filter((i) => i.status === '待核实').length;
+    const box = $('#job-progress');
+    if (box.dataset.progress === String(done + ':' + numUnknown)) return;
+    box.dataset.progress = done + ':' + numUnknown;
+    box.innerHTML = `<div class="progress-head"><b>已处理 ${done} / ${items.length} 单</b><strong>${percent}%</strong></div><div class="progress-track" role="progressbar" aria-label="任务执行进度" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div style="width:${percent}%"></div></div><div class="row job-count"><span>成功 <b>${success}</b> 单</span><span>失败 <b>${failed}</b> 单</span><span>剩余 <b>${remaining}</b> 单</span>${numUnknown ? `<span>待核实 ${numUnknown} 单，等待发货商回执</span>` : ''}<span class="muted">更新于 ${D.time().slice(11)}</span></div>`;
+    const old = $('#job-items .scroll');
+    const top = old?.scrollTop || 0,
+      left = old?.scrollLeft || 0;
+    $('#job-items').innerHTML = table(
+      [
+        ['物流 ID', 112],
+        ['活动名称', 155],
+        ['赠品', 140],
+        ['发货商', 98],
+        ['处理结果', 110],
+        ['回执时间', 160],
+        ['失败原因', 150],
+      ],
+      items.map(({ order: o, status, at }) => [
+        esc(o.id),
+        esc(o.name),
+        esc(o.giftName),
+        esc(o.shipper),
+        tag(status),
+        ['已受理', '下发失败'].includes(status) ? D.time(new Date(at)) : '—',
+        status === '下发失败' ? '发货商未受理' : '—',
+      ]),
     );
+    $('#job-items .scroll').scrollTo(left, top);
+  }
+  function schedule() {
+    clearTimeout(finishTimer);
+    const batch = db.pending;
+    if (!batch) return;
+    if (Date.now() < batch.due) {
+      finishTimer = setTimeout(
+        () => {
+          if (dispatch && tab === 'running') refreshProgress();
+          schedule();
+        },
+        Math.min(400, Math.max(20, batch.due - Date.now() + 1)),
+      );
+      return;
+    }
+    finishTimer = setTimeout(
+      () =>
+        lock(() => {
+          const live = read();
+          if (live.pending?.id !== batch.id) {
+            syncDb(live);
+            return;
+          }
+          const result = C.finish(live);
+          if (!result) {
+            if (dispatch && tab === 'running') refreshProgress();
+            return;
+          }
+          write(live);
+          taskDone(result);
+        }).catch((e) => toast(e.message, true)),
+      350,
+    );
+  }
+  function taskDone(result) {
+    if (dispatch) {
+      completed = result;
+      if (tab === 'running' && !modal.open) {
+        tabFilters.sent = { date: result.time.slice(0, 10) };
+        changeTab('sent');
+        return;
+      }
+    }
+    render();
+  }
+  function syncDb(live) {
+    const latest = db.pending && live.history.find((h) => h.id === db.pending.id);
+    db = live;
+    if (latest) taskDone(latest);
+    else render();
   }
   function editRule(r = {}) {
     changeRev = db.revision;
@@ -717,7 +1066,8 @@
       const row = next[view].find((r) => r.id === id);
       if (!row) throw Error('记录已更新，请重新查询。');
       if (remove) next[view] = next[view].filter((r) => r.id !== id);
-      else Object.assign(row, { enabled: !row.enabled, by: '活动运营', updated: D.time(), sample: false });
+      else
+        Object.assign(row, { enabled: !row.enabled, by: '活动运营', updated: D.time(), sample: false });
     });
     toast(remove ? '记录已删除' : '启用状态已更新');
   }
@@ -739,43 +1089,85 @@
   function exportData() {
     checkFresh();
     if (dispatch) {
-      const fields = [
-        ['id', '物流ID'],
-        ['code', '活动代码'],
-        ['name', '活动名称'],
-        ['batch', '批次号'],
-        ['gift', '赠品编号'],
-        ['giftName', '赠品名称'],
-        ['shipper', '发货商'],
-        ['material', '物料号'],
-        ['factor', '物料乘数'],
-        ['qty', '数量'],
-        ['dept', '部门'],
-        ['available', '可用库存'],
-        ['label', '库存状态'],
-        ['status', '下发状态'],
-        ['sentAt', '下发时间'],
-      ];
+      const details = orders.map((o) => ({
+        ...o,
+        ...plan.allocations.get(o.id),
+        product: productName(o),
+        gap: missingParts(o),
+      }));
+      const items = groups.map((g) => ({
+        ...g.orders[0],
+        count: g.orders.length,
+        qty: g.qty,
+        available: stockRange(g),
+        product: productName(g.orders[0]),
+        gap: g.orders
+          .map((o) => (missingParts(o) ? `${o.id} ${missingParts(o)}` : ''))
+          .filter(Boolean)
+          .join('；'),
+        label: [...g.labels].map(([k, v]) => k + ' ' + v + ' 单').join('、'),
+        at: queriedAt,
+      }));
       return X.download(
-        '一键下发物流明细',
-        fields,
-        rows.map((o) => ({ ...o, ...plan.allocations.get(o.id) })),
+        '可下发查询汇总',
+        [
+          ...productFields,
+          ['count', '待下发单数'],
+          ['qty', '赠品数量'],
+          ['available', '可用库存'],
+          ['label', '库存状态'],
+          ['product', '产品名称'],
+          ['gap', '按单缺口'],
+          ['at', '查询时间'],
+        ],
+        items,
+        [
+          {
+            title: '物流明细',
+            columns: [
+              ['id', '物流ID'],
+              ...productFields,
+              ['qty', '数量'],
+              ['available', '可用库存'],
+              ['label', '库存状态'],
+              ['product', '产品名称'],
+              ['gap', '物料缺口'],
+            ],
+            items: details,
+          },
+        ],
       );
     }
     const fields = black
       ? [...blackFields, ['review', '复核标记'], ['sourceBy', '原添加人'], ...auditFields]
-      : [['code', '活动代码'], ['name', '活动名称'], ['enabled', '状态'], ['note', '备注'], ...auditFields];
+      : [
+          ['code', '活动代码'],
+          ['name', '活动名称'],
+          ['enabled', '状态'],
+          ['note', '备注'],
+          ...auditFields,
+        ];
     return X.download(
       title,
       fields,
       rows.map((r) => ({ ...r, kind: C.kinds[r.kind], enabled: r.enabled ? '启用' : '停用' })),
     );
   }
+  const productFields = [
+    ['code', '活动代码'],
+    ['name', '活动名称'],
+    ['batch', '批次号'],
+    ['gift', '赠品编号'],
+    ['giftName', '赠品名称'],
+    ['shipper', '发货商'],
+    ['material', '物料号'],
+    ['dept', '部门'],
+  ];
   function daily() {
-    const items = C.summary(read());
-    if (!items.length) throw Error('今天暂无下发成功的物流单。');
+    checkFresh();
+    if (!orders.length) throw Error('当前查询暂无成功记录。');
     return X.download(
-      '当日下发成功汇总',
+      '已下发导出',
       [
         ['date', '成功日期'],
         ['shipper', '发货商'],
@@ -786,7 +1178,20 @@
         ['orders', '物流单数'],
         ['qty', '成功数量'],
       ],
-      items,
+      C.receiptSummary(orders),
+      [
+        {
+          title: '成功明细',
+          columns: [
+            ['id', '物流ID'],
+            ['execution', '任务号'],
+            ['sentAt', '成功时间'],
+            ...productFields,
+            ['qty', '成功数量'],
+          ],
+          items: orders,
+        },
+      ],
     );
   }
   function importDialog() {
@@ -866,7 +1271,13 @@
       body,
       btn('import', '重新选择') +
         btn('close', '取消') +
-        btn('commitImport', `确认导入 ${valid.length} 条`, 'primary', '', valid.length ? '' : 'disabled'),
+        btn(
+          'commitImport',
+          `确认导入 ${valid.length} 条`,
+          'primary',
+          '',
+          valid.length ? '' : 'disabled',
+        ),
       'large',
     );
   }
@@ -886,11 +1297,19 @@
     importPreview = null;
     toast(`已导入 ${valid.length} 条规则，其中 ${valid.filter((x) => x.rule.review).length} 条待复核。`);
   }
-  $('#search').onsubmit = (e) => {
-    e.preventDefault();
-    search();
-  };
+  ui.addEventListener('submit', (e) => {
+    if (e.target.id === 'search') {
+      e.preventDefault();
+      search();
+    }
+  });
   ui.addEventListener('change', (e) => {
+    if (e.target.dataset.pick != null) {
+      for (const o of pickRows(e.target.dataset.pick))
+        if (e.target.checked) selected.add(o.id);
+        else selected.delete(o.id);
+      syncSelection();
+    }
     if (e.target.id === 'size') {
       page = 1;
       size = Number(e.target.value);
@@ -920,7 +1339,30 @@
       paginate();
     },
     detail: (b) => detail(b.dataset.id),
-    dispatch: dispatchDialog,
+    tab: (b) => changeTab(b.dataset.tab),
+    progress: () => changeTab('running'),
+    ready: () => changeTab('ready'),
+    receipts: (button) => {
+      close();
+      const { task, date } = button.dataset;
+      if (task) tabFilters.sent = { date, execution: task };
+      changeTab('sent', !task);
+    },
+    lastResult: () => resultDialog(completed),
+    selectAll: () => {
+      if (selected.size === orders.length) selected.clear();
+      else for (const o of orders) selected.add(o.id);
+      syncSelection();
+    },
+    unpick: () => {
+      selected.clear();
+      syncSelection();
+    },
+    members: (b) => members(Number(b.dataset.index)),
+    expand: expandFields,
+    selected: () => dispatchDialog('selected'),
+    dispatch: () => dispatchDialog('today'),
+    reviewScope,
     force: forceDialog,
     send: () => submit(false),
     forceSend: () => submit(true),
@@ -944,6 +1386,23 @@
     template: () => X.download('黑名单导入模板', blackFields, []),
     preview: previewImport,
     commitImport,
+    demoToday: async () => {
+      await lock(() => {
+        const live = read();
+        if (live.pending || live.orders.some((o) => C.availableDay(o) === D.day())) {
+          syncDb(live);
+          return;
+        }
+        const sample = D.seed();
+        const prefix = D.day().replaceAll('-', '');
+        for (const o of sample.orders) o.id = prefix + o.id.slice(-6);
+        live.orders.unshift(...sample.orders);
+        write(live);
+        tabFilters.ready = { date: D.day() };
+        selected.clear();
+        changeTab('ready');
+      });
+    },
     restore: () => {
       changeRev = db.revision;
       show(
@@ -956,8 +1415,17 @@
       await updateDb((next) => {
         const revision = next.revision;
         Object.assign(next, D.seed(), { revision });
-        $('#search').reset();
-        filters = {};
+        if (dispatch) {
+          tab = 'ready';
+          selected.clear();
+          completed = null;
+          tabFilters.ready = { date: D.day() };
+          tabFilters.sent = { date: D.day() };
+          mountSearch();
+        } else {
+          $('#search').reset();
+          filters = {};
+        }
         page = 1;
       });
       toast('已恢复初始演示数据。');
@@ -975,22 +1443,30 @@
   });
   window.addEventListener('storage', (e) => {
     if (e.key === storageKey && !modal.open) {
-      db = read();
-      render();
+      syncDb(read());
     }
   });
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) {
       close();
-      db = read();
-      render();
+      syncDb(read());
     }
   });
   modal.addEventListener('close', () => {
     if (!modal.open && read().revision !== db.revision) {
-      db = read();
-      render();
+      syncDb(read());
     }
   });
+  if (dispatch) {
+    mountSearch();
+    setInterval(() => {
+      if (D.day() === dayKey || modal.open) return;
+      for (const f of Object.values(tabFilters)) if (f.date === dayKey) f.date = D.day();
+      dayKey = D.day();
+      selected.clear();
+      mountSearch();
+      render();
+    }, 30000);
+  }
   render();
 })();

@@ -11,9 +11,12 @@
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const types = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   function ref(n) {
-    return n > 26 ? ref(Math.floor((n - 1) / 26)) + ref(((n - 1) % 26) + 1) : String.fromCharCode(64 + n);
+    return n > 26
+      ? ref(Math.floor((n - 1) / 26)) + ref(((n - 1) % 26) + 1)
+      : String.fromCharCode(64 + n);
   }
-  async function download(title, columns, items) {
+  async function download(title, columns, items, extraSheets = []) {
+    const sheets = [{ title, columns, items }, ...extraSheets];
     const zip = new JSZip();
     const put = (name, content) =>
       zip.file(name, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${content}`);
@@ -21,17 +24,17 @@
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries.map(([type, path], i) => `<Relationship Id="rId${i + 1}" Type="${rel}/${type}" Target="${path}"/>`).join('')}</Relationships>`;
     put(
       '[Content_Types].xml',
-      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${types}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${types}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${types}.styles+xml"/></Types>`,
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${types}.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${types}.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${types}.styles+xml"/></Types>`,
     );
     put('_rels/.rels', relations([['officeDocument', 'xl/workbook.xml']]));
     put(
       'xl/workbook.xml',
-      `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="${xml(title)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets>${sheets.map((sheet, i) => `<sheet name="${xml(sheet.title)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
     );
     put(
       'xl/_rels/workbook.xml.rels',
       relations([
-        ['worksheet', 'worksheets/sheet1.xml'],
+        ...sheets.map((_, i) => ['worksheet', `worksheets/sheet${i + 1}.xml`]),
         ['styles', 'styles.xml'],
       ]),
     );
@@ -39,32 +42,34 @@
       'xl/styles.xml',
       `<styleSheet xmlns="${ns}"><fonts count="2"><font><sz val="11"/><name val="Microsoft YaHei"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Microsoft YaHei"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1767B3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0" numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf xfId="0" numFmtId="0" fontId="1" fillId="2" borderId="0" applyFill="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
     );
-    const rows = [columns.map((c) => c[1]), ...items.map((o) => columns.map((c) => o[c[0]] ?? ''))];
-    const widths = columns.map(([key], i) => {
-      const w = rows.reduce(
-        (n, r) => Math.max(n, String(r[i]).replace(/[^\x00-\xff]/g, 'xx').length + 4),
-        14,
+    sheets.forEach(({ columns, items }, index) => {
+      const rows = [columns.map((c) => c[1]), ...items.map((o) => columns.map((c) => o[c[0]] ?? ''))];
+      const widths = columns.map(([key], i) => {
+        const w = rows.reduce(
+          (n, r) => Math.max(n, String(r[i]).replace(/[^\x00-\xff]/g, 'xx').length + 4),
+          14,
+        );
+        return `<col min="${i + 1}" max="${i + 1}" width="${Math.min(w, 68)}" customWidth="1"/>`;
+      });
+      const range = `A1:${ref(columns.length)}${rows.length}`;
+      const cells = rows
+        .map(
+          (row, i) =>
+            `<row r="${i + 1}" ht="${i ? 21 : 27}" customHeight="1">${row
+              .map((v, j) => {
+                const attr = `r="${ref(j + 1)}${i + 1}" s="${i ? 0 : 1}"`;
+                return typeof v === 'number'
+                  ? `<c ${attr}><v>${v}</v></c>`
+                  : `<c ${attr} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+              })
+              .join('')}</row>`,
+        )
+        .join('');
+      put(
+        `xl/worksheets/sheet${index + 1}.xml`,
+        `<worksheet xmlns="${ns}"><dimension ref="${range}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.join('')}</cols><sheetData>${cells}</sheetData><autoFilter ref="${range}"/></worksheet>`,
       );
-      return `<col min="${i + 1}" max="${i + 1}" width="${Math.min(w, 68)}" customWidth="1"/>`;
     });
-    const range = `A1:${ref(columns.length)}${rows.length}`;
-    const cells = rows
-      .map(
-        (row, i) =>
-          `<row r="${i + 1}" ht="${i ? 21 : 27}" customHeight="1">${row
-            .map((v, j) => {
-              const attr = `r="${ref(j + 1)}${i + 1}" s="${i ? 0 : 1}"`;
-              return typeof v === 'number'
-                ? `<c ${attr}><v>${v}</v></c>`
-                : `<c ${attr} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
-            })
-            .join('')}</row>`,
-      )
-      .join('');
-    put(
-      'xl/worksheets/sheet1.xml',
-      `<worksheet xmlns="${ns}"><dimension ref="${range}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.join('')}</cols><sheetData>${cells}</sheetData><autoFilter ref="${range}"/></worksheet>`,
-    );
     const blob = await zip.generateAsync({
       type: 'blob',
       compression: 'DEFLATE',
@@ -112,7 +117,9 @@
           .filter((x) => /y+.*[md]|m+.*d/i.test(x.getAttribute('formatCode')))
           .map((x) => Number(x.getAttribute('numFmtId')))
       : [];
-    const date1904 = ['1', 'true'].includes(elements(workbook, 'workbookPr')[0]?.getAttribute('date1904'));
+    const date1904 = ['1', 'true'].includes(
+      elements(workbook, 'workbookPr')[0]?.getAttribute('date1904'),
+    );
     let headers;
     const result = [];
     for (const row of elements(sheet, 'row')) {

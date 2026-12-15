@@ -61,7 +61,13 @@ assert.equal(
   result.success,
 );
 assert.throws(() => start(db, batch.ids, true, 1400));
-const item = { 活动代码: 'B1', 活动名称: '测试', 禁发类型: '物料禁发', 物料号: 'P001', 禁发原因: '待核实' };
+const item = {
+  活动代码: 'B1',
+  活动名称: '测试',
+  禁发类型: '物料禁发',
+  物料号: 'P001',
+  禁发原因: '待核实',
+};
 const checks = importRows(
   [
     item,
@@ -76,4 +82,88 @@ assert(checks[0].rule.enabled && checks[1].error && checks[2].error);
 assert(checks.slice(3).every((r) => r.rule.review && !r.rule.enabled));
 console.log(
   'PASS: logistics eligibility, scoped rules, FIFO, kit components, idempotency, rollback, daily summary and import',
+);
+
+// The daily scope is independent of the submitted filters and checkbox selection.
+const { dispatchQuery, candidates, progress, receiptSummary, availableDay } = global.LsmCore;
+const today = global.LsmData.day(),
+  demoDb = seed();
+const all = dispatchQuery(demoDb, { date: today });
+assert.equal(all.rows.length, 36);
+assert.equal(all.groups.flatMap((g) => g.orders).length, 36);
+assert.equal(
+  all.groups.reduce((n, g) => n + g.qty, 0),
+  43,
+);
+assert.equal(dispatchQuery(demoDb, { activity: '皇家冬日' }).rows.length, 6);
+assert.equal(dispatchQuery(demoDb, { activity: '不存在' }).rows.length, 0);
+assert.equal(dispatchQuery(demoDb, { stock: '库存不足' }).rows.length, 9);
+assert.equal(dispatchQuery(demoDb, { stock: '库存未知' }).rows.length, 2);
+assert.equal(dispatchQuery(demoDb, { date: today }, true).rows.length, 3);
+const yesterday = { ...demoDb.orders[0], id: 'old', availableOn: '2020-01-01' };
+demoDb.orders.push(yesterday);
+assert.equal(availableDay({ ...yesterday, availableOn: null, batch: '20261214_LSM' }), '2026-12-14');
+assert.equal(candidates(demoDb).length, 36);
+assert.deepEqual(dispatchQuery(demoDb, { date: '2020-01-01' }).rows, [yesterday]);
+const now = Date.parse(today + 'T09:12:00+08:00');
+assert.throws(() => start(demoDb, [yesterday.id], false, now, { mode: 'today' }));
+const job = start(
+  demoDb,
+  candidates(demoDb).map((o) => o.id),
+  false,
+  now,
+  { mode: 'today', duration: 12000 },
+);
+assert.equal(job.ids.length, 25);
+assert.equal(candidates(demoDb).length, 11);
+assert.throws(() => start(demoDb, job.ids, false, now));
+const halfway = progress(demoDb, job, now + 7200);
+assert.equal(halfway.done, 15);
+assert.equal(halfway.remaining, 10);
+assert.deepEqual(progress(JSON.parse(JSON.stringify(demoDb)), job, now + 7200), halfway);
+assert.equal(finish(demoDb, now + 11000), null);
+const finished = finish(demoDb, now + 12000);
+assert.equal(finished.success, 24);
+assert.equal(finished.failed.length, 1);
+assert.equal(finish(demoDb, now + 13000), null);
+assert.equal(demoDb.history.length, 1);
+demoDb.white = [];
+const done = dispatchQuery(demoDb, { date: today }, true).rows;
+assert.equal(done.length, 27);
+assert.equal(dispatchQuery(demoDb, { execution: job.id }, true).rows.length, 24);
+assert.equal(
+  receiptSummary(done).reduce((n, g) => n + g.orders, 0),
+  27,
+);
+assert.equal(
+  receiptSummary(done).reduce((n, g) => n + g.qty, 0),
+  34,
+);
+const pendingDb = seed();
+pendingDb.orders[0].simulateUnknown = true;
+const holding = start(pendingDb, [pendingDb.orders[0].id], false, now);
+assert.equal(progress(pendingDb, holding, now + 2000).remaining, 1);
+assert.equal(finish(pendingDb, now + 2000), null);
+assert(pendingDb.pending);
+const midnight = seed();
+const before = Date.parse(today + 'T23:59:52+08:00');
+const rollover = start(
+  midnight,
+  midnight.orders.slice(0, 2).map((o) => o.id),
+  false,
+  before,
+  { duration: 12000 },
+);
+finish(midnight, before + 3600000);
+assert.equal(dispatchQuery(midnight, { date: today, execution: rollover.id }, true).rows.length, 1);
+assert.equal(
+  dispatchQuery(
+    midnight,
+    { date: global.LsmData.day(new Date(before + 12000)), execution: rollover.id },
+    true,
+  ).rows.length,
+  1,
+);
+console.log(
+  'PASS: daily scope, groups, selection, progress, reload, failure, preserved receipts and midnight split',
 );
