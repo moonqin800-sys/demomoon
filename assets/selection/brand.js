@@ -5,9 +5,10 @@ const $ = (s) => document.querySelector(s),
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
 const vendors = Selection.vendors;
-let activeSupplier = localStorage.getItem('csm-demo-supplier') || 'Friso';
-if (!vendors.includes(activeSupplier)) activeSupplier = 'Friso';
-const ownsGift = (r) => !!r && r.supplier === activeSupplier;
+// The management page always starts with a cross-brand view. Confirmation accounts stay separate.
+let activeSupplier = '';
+const canViewGift = (r) => !!r && (!activeSupplier || r.supplier === activeSupplier);
+const ownsGift = (r) => !!activeSupplier && canViewGift(r);
 $('#filters').elements.shipper.innerHTML =
   '<option value="">全部</option>' + vendors.map((v) => `<option>${esc(v)}</option>`).join('');
 let savedState = localStorage.getItem('brand-gifts-v1'),
@@ -35,7 +36,7 @@ async function saveGifts(records, { id, statusOnly = false, button, error }) {
     if (stored !== base && id) throw Error('赠品库已在其他页面更新，请关闭并重新打开后再修改。');
     const live = stored === base ? data : Selection.library();
     const original = id ? live.find((g) => g.id === id) : null;
-    if (owner !== activeSupplier || (id && (!ownsGift(original) || records.length !== 1)))
+    if (!vendors.includes(owner) || owner !== activeSupplier || (id && (!ownsGift(original) || records.length !== 1)))
       throw Error('赠品或品牌方账号已变化，请重新操作。');
     if (!statusOnly) {
       const seen = new Set(live.filter((g) => ownsGift(g) && g.id !== id).map(BrandUpload.identity));
@@ -99,9 +100,9 @@ async function saveGifts(records, { id, statusOnly = false, button, error }) {
 }
 function query() {
   const filter = $('#filters'),
-    own = data.filter(ownsGift),
+    visible = data.filter(canViewGift),
     type = filter.elements.productType;
-  const types = Selection.unique(own.map(Selection.productType).filter(Boolean)).sort((a, b) =>
+  const types = Selection.unique(visible.map(Selection.productType).filter(Boolean)).sort((a, b) =>
     a.localeCompare(b, 'zh-CN'),
   );
   const options = (items) => items.map((t) => `<option>${esc(t)}</option>`).join('');
@@ -110,7 +111,7 @@ function query() {
   type.value = types.includes(chosenType) ? chosenType : '';
   $('#typeChoices').innerHTML = options(Selection.unique([...types, ...Selection.productTypes]));
   const f = Object.fromEntries(new FormData(filter));
-  filtered = own.filter(
+  filtered = visible.filter(
     (r) =>
       [r.name, r.model, r.id].join(' ').toLowerCase().includes(f.keyword.trim().toLowerCase()) &&
       (!f.productType || Selection.productType(r) === f.productType) &&
@@ -133,15 +134,18 @@ function render() {
         (
           r,
         ) => `<tr><td><div style="display:flex;gap:12px;align-items:center"><button type="button" class="gift-cover" data-act="photos" data-id="${esc(r.id)}" aria-label="预览${esc(r.name)}的${Selection.images(r).length}张图片"><img class="thumb" src="${esc(Selection.image(r))}" alt="${esc(r.name)}">${Selection.images(r).length > 1 ? `<span>${Selection.images(r).length} 张</span>` : ''}</button><div>${esc(r.name)}<div class="sub gift-code">${esc(r.id)}</div></div></div></td><td>${esc(Selection.productType(r))}<div class="sub">${esc(r.model)}</div></td>
-  <td>${esc(r.available ?? '') || '—'}</td><td>${price(r.rsp)}<div class="sub">${price(r.cost)}</div></td>
-  <td>${esc(r.shipper || '—')}<div class="sub">${esc(r.shipperCode || '—')}</div></td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${r.status}</span></td><td>${esc(r.updated)}</td><td><button class="action" data-act="view" data-id="${r.id}">查看</button><button class="action" data-act="edit" data-id="${r.id}">编辑</button><button class="action" data-act="toggle" data-id="${r.id}">${r.status === '已上架' ? '下架' : '上架'}</button></td></tr>`,
+  <td>${esc(r.supplier)}</td><td>${esc(r.available ?? '') || '—'}</td><td>${price(r.rsp)}<div class="sub">${price(r.cost)}</div></td>
+  <td>${esc(r.shipper || '—')}<div class="sub">${esc(r.shipperCode || '—')}</div></td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${esc(r.status)}</span></td><td>${esc(r.updated)}</td>
+  <td><button class="action" data-act="view" data-id="${esc(r.id)}">查看</button>${ownsGift(r)
+    ? `<button class="action" data-act="edit" data-id="${esc(r.id)}">编辑</button><button class="action" data-act="toggle" data-id="${esc(r.id)}">${r.status === '已上架' ? '下架' : '上架'}</button>`
+    : vendors.includes(r.supplier) ? `<button class="action" data-act="switch" data-id="${esc(r.id)}">切换至该品牌</button>` : ''}</td></tr>`,
       )
       .join('') ||
-    '<tr><td colspan="8" style="text-align:center;padding:60px;color:#677286">暂无符合条件的赠品，请调整查询条件或新增赠品。</td></tr>';
+    '<tr><td colspan="9" style="text-align:center;padding:60px;color:#677286">暂无符合条件的赠品，请调整查询条件或切换品牌方账号。</td></tr>';
 }
 function openEditor(id, view = false) {
   const gift = data.find((x) => x.id === id);
-  if (id && !ownsGift(gift)) {
+  if (id && !(view ? canViewGift(gift) : ownsGift(gift))) {
     notify('无权访问其他品牌的赠品');
     return;
   }
@@ -158,10 +162,25 @@ function openEditor(id, view = false) {
   $('#modal').showModal();
   $('#modal .formbody').scrollTop = 0;
 }
-$('#add').onclick = () => openEditor(null);
+function startUpload(open) {
+  if (activeSupplier) return open();
+  const dialog = $('#chooseBrand');
+  $('#uploadAccount').value = '';
+  $('#chooseBrandForm').onsubmit = (e) => {
+    e.preventDefault();
+    const brand = $('#uploadAccount').value;
+    if (!vendors.includes(brand)) return;
+    dialog.close();
+    switchAccount(brand);
+    open();
+  };
+  dialog.showModal();
+}
+$('#cancelBrand').onclick = () => $('#chooseBrand').close();
+$('#add').onclick = () => startUpload(() => openEditor(null));
 if (location.hash === '#upload') {
   window.addEventListener('DOMContentLoaded', () => {
-    openEditor(null);
+    $('#add').click();
     history.replaceState(null, '', location.pathname + location.search);
   });
 }
@@ -187,8 +206,8 @@ $('#next').onclick = () => {
 $('#rows').onclick = (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  let r = data.find((x) => x.id === b.dataset.id);
-  if (!ownsGift(r)) {
+  const r = data.find((x) => x.id === b.dataset.id);
+  if (!canViewGift(r)) {
     notify('无权操作其他品牌的赠品');
     return;
   }
@@ -196,6 +215,7 @@ $('#rows').onclick = (e) => {
     GiftGallery.open(Selection.images(r), 0, r.name);
     return;
   }
+  if (b.dataset.act === 'switch') return switchAccount(r.supplier);
   if (b.dataset.act === 'toggle') {
     showStatusConfirm(r);
   } else openEditor(r.id, b.dataset.act === 'view');
@@ -286,19 +306,24 @@ window.addEventListener('pageshow', syncLibrary);
 for (const dialog of document.querySelectorAll('#modal, #batchUpload, #statusDialog')) {
   dialog.addEventListener('close', syncLibrary);
 }
-$('#supplierAccount').innerHTML = vendors
-  .map((v) => `<option ${v === activeSupplier ? 'selected' : ''}>${esc(v)}</option>`)
-  .join('');
-$('#supplierAccount').onchange = (e) => {
+const brandOptions = vendors.map((v) => `<option>${esc(v)}</option>`).join('');
+$('#supplierAccount').innerHTML = '<option value="">全部</option>' + brandOptions;
+$('#uploadAccount').innerHTML = '<option value="">请选择品牌方</option>' + brandOptions;
+function switchAccount(brand) {
+  if (brand && !vendors.includes(brand)) return;
   $('#statusDialog').close();
-  activeSupplier = e.target.value;
-  localStorage.setItem('csm-demo-supplier', activeSupplier);
   $('#modal').close();
-  $('#filters').reset();
+  $('#batchUpload').close();
+  activeSupplier = brand;
+  $('#supplierAccount').value = brand;
+  $('#accountHint').textContent = brand
+    ? '维护本品牌的赠品资料，每款可上传 1–3 张图片。上架后业务即可选用。'
+    : '总管理账号可查看和导出所有品牌方的赠品。切换至具体品牌方后可维护赠品资料。';
   page = 1;
   query();
-};
-query();
+}
+$('#supplierAccount').onchange = (e) => switchAccount(e.target.value);
+switchAccount('');
 
 let pendingStatus = null;
 function showStatusConfirm(r) {
