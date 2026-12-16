@@ -1,4 +1,4 @@
-// A placement references a stock line within one activity-month. Only the latter carries quantity.
+// Each activity-month has ordered tiers. Each gift in a tier owns its quantity and review tasks.
 const Selection = (() => {
   const key = 'csm-monthly-selection-v1';
   // 顺丰 can supply a gift or verify its code for another brand. Only the latter needs an extra task.
@@ -6,7 +6,7 @@ const Selection = (() => {
   const needsSF = (l) => l.materialOwner === 'sf' && l.gift.supplier !== sfAccount;
   const ownerName = (l) =>
     l.materialOwner === 'sf' ? sfAccount : l.materialOwner === 'brand' ? l.gift.supplier : '待选择';
-  const statuses = ['草稿', '审核中', '已退回', '审核通过'];
+  const statuses = ['草稿', '确认中', '已退回', '确认通过'];
   const vendors = [
     'Friso',
     '好孩子',
@@ -69,7 +69,7 @@ const Selection = (() => {
     ['BD流动促销员新客活动', 'O_BDLD_CXY_261101', '美素佳儿'],
     ['EMD UGC种草', 'CR_EMDUGC_A_261008', '皇家美素佳儿'],
     ['亲子成长礼', 'CR_QZCZ_A_261201', '美素佳儿'],
-    ['新年礼遇 · 顺丰审核示例', 'DEMO_SF_ROLES', '皇家'],
+    ['新年礼遇 · 顺丰确认示例', 'DEMO_SF_ROLES', '皇家'],
   ].map(([name, code, brand]) => ({ name, code, brand, start: '2026-11-16', end: '2027-12-31' }));
   const activities = () => [
     ...new Map(
@@ -144,6 +144,8 @@ const Selection = (() => {
     shipperCode: '00' + (81200 + photo),
     status: '已上架',
     rsp,
+    cost: Math.round(rsp * 0.46),
+    available: 2500,
   }));
   catalog.push({
     id: 'SP-SF01',
@@ -171,17 +173,20 @@ const Selection = (() => {
       ),
   });
   const legacy = [
-    '儿童保温杯',
-    '婴儿安抚玩具',
-    '便携收纳包',
-    '儿童餐具套装',
-    '益智积木',
-    '亲子帆布袋',
-    '婴儿浴巾',
-    '儿童水杯',
-  ].map((name, i) => ({
+    ['儿童保温杯', '39.90', '99.00', 480],
+    ['婴儿安抚玩具', '26.50', '69.00', 350],
+    ['便携收纳包', '19.80', '49.00', 600],
+    ['儿童餐具套装', '32.00', '79.00', 220],
+    ['益智积木', '45.90', '119.00', 560],
+    ['亲子帆布袋', '18.50', '45.00', 800],
+    ['婴儿浴巾', '35.80', '89.00', 420],
+    ['儿童水杯', '22.90', '59.00', 680],
+  ].map(([name, cost, rsp, available], i) => ({
     id: 'BG' + String(i + 1).padStart(5, '0'),
     name,
+    cost,
+    rsp,
+    available,
     updated: '2026-12-01 10:00',
     productType: ['水杯', '玩具', '箱包', '餐具', '玩具', '箱包', '家纺', '水杯'][i],
     model: 'MODEL-' + (101 + i),
@@ -196,6 +201,18 @@ const Selection = (() => {
         `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#eff6fc"/><text x="120" y="125" text-anchor="middle" font-size="22" fill="#26528c">${name}</text></svg>`,
       ),
   }));
+  // Older saves include the entire catalog. Upgrade only untouched demo records.
+  const samples = new Map([...legacy, ...catalog].map((g) => [g.id, g]));
+  function sampleSupply(g) {
+    const sample = samples.get(g.id);
+    if (!sample || sample === g || !['name', 'supplier', 'model', 'updated'].every((k) => sample[k] === g[k]))
+      return;
+    return {
+      cost: present(g.cost) ? g.cost : sample.cost,
+      rsp: present(g.rsp) ? g.rsp : sample.rsp,
+      available: present(g.available) ? g.available : sample.available,
+    };
+  }
   // Older gifts and frozen activity versions may only carry the original classification.
   const productType = (g) => g.productType || g.subtype?.replace(/^[^_]+_/, '') || g.category || '';
   const productTypes = unique(catalog.map(productType));
@@ -205,6 +222,7 @@ const Selection = (() => {
     const ids = new Set(saved.map((g) => g.id));
     return [...saved, ...catalog.filter((g) => !ids.has(g.id))].map((g) => ({
       ...g,
+      ...sampleSupply(g),
       productType: productType(g),
       direct: g.direct || (g.shipper && g.shipperCode ? '是' : '否'),
       supplier: normalizeVendor(g.supplier),
@@ -221,7 +239,7 @@ const Selection = (() => {
   function serialize(state) {
     const assets = {},
       lookup = new Map();
-    return JSON.stringify({ schema: 3, seq: state.seq, plans: state.plans, assets }, (k, v) => {
+    return JSON.stringify({ schema: 5, seq: state.seq, plans: state.plans, assets }, (k, v) => {
       if (typeof v !== 'string' || !v.startsWith('data:image/')) return v;
       if (k !== 'image' && !/^\d+$/.test(k)) return v;
       if (!lookup.has(v)) {
@@ -237,6 +255,14 @@ const Selection = (() => {
     if (!data) return null;
     for (const p of data.plans) {
       for (const v of [p, ...p.history]) {
+        if ((data.schema || 1) < 5) {
+          // Translate system labels in older snapshots without touching user-entered remarks or names.
+          v.status = v.status.replace('审核', '确认');
+          if (v.code === 'DEMO_SF_ROLES') v.name = v.name.replace('顺丰审核示例', '顺丰确认示例');
+          for (const event of v.log) {
+            event.action = event.action.replace(/^([^·]*?)审核/, '$1确认');
+          }
+        }
         for (const l of Object.values(v.lines)) {
           if (data.assets?.[l.gift.image]) l.gift.image = data.assets[l.gift.image];
           if (l.gift.extraImages)
@@ -249,7 +275,7 @@ const Selection = (() => {
               v.version === 1 &&
               v.log.length === 1 &&
               v.log[0].action === '载入月度演示方案' &&
-              ['草稿', '审核中'].includes(v.status);
+              ['草稿', '确认中'].includes(v.status);
             l.materialOwner = demo
               ? sampleOwner(l)
               : editable(v) && l.gift.supplier !== sfAccount && l.shipper !== l.gift.supplier
@@ -264,19 +290,74 @@ const Selection = (() => {
     delete data.assets;
     return data;
   }
-  const scene = (p, name = '常规买赠') => ({
-    id: uid(),
-    name,
-    brands: [p.brand],
-    stages: p.brand === '妈妈粉' ? ['孕期'] : ['2段', '3段'],
-    channel: '线下',
-    customer: '常规客户',
-    spec: '800g',
-    rule: '按对应听数赠送指定实物赠品',
-    start: p.start,
-    end: p.end,
-    tiers: [3, 6, 12].map((n) => ({ n, note: '', refs: [] })),
-  });
+  const blankTiers = (levels = [3]) => levels.map((n) => ({ n, note: '', refs: [] }));
+  // Read submitted snapshots without rewriting previously confirmed quantities or decisions.
+  function tiers(p) {
+    if (p.tiers) return p.tiers;
+    const result = new Map();
+    for (const s of p.scenes || [])
+      for (const t of s.tiers) {
+        if (!result.has(t.n)) result.set(t.n, { n: t.n, note: t.note, refs: [] });
+        const group = result.get(t.n);
+        if (group.note !== t.note) group.note = '';
+        group.refs = unique([...group.refs, ...t.refs]);
+      }
+    return [...result.values()].sort((a, b) => a.n - b.n);
+  }
+  // Called only on a working copy. Saving a draft explicitly commits this conversion.
+  function prepareTiers(p) {
+    if (p.tiers || !editable(p)) return;
+    const previous = p.lines,
+      groups = tiers(p),
+      used = new Set(),
+      converted = {};
+    const confirmed = new Set(
+      tasks(p)
+        .filter((t) => t.role === 'brand' && passed(t))
+        .map((t) => t.l.id),
+    );
+    for (const t of groups) {
+      const byGift = new Map();
+      for (const id of t.refs) {
+        const code = previous[id].gift.id;
+        if (!byGift.has(code)) byGift.set(code, []);
+        byGift.get(code).push(id);
+      }
+      t.refs = Array.from(byGift.values(), (ids) => {
+        const l = clone(previous[ids[0]]);
+        if (used.has(l.id)) l.id = uid();
+        used.add(l.id);
+        if (ids.length > 1 || ids.some((id) => uses(p, id).length > 1)) {
+          // Ambiguous totals must never be copied into multiple new rows.
+          l.previousRows = ids.map((id) => {
+            const { qty, po, cost, rsp, available, material, materialOwner, shipper, memo, alias } =
+              previous[id];
+            return {
+              qty,
+              po,
+              cost,
+              rsp,
+              available,
+              material,
+              materialOwner,
+              shipper,
+              memo,
+              alias,
+              levels: uses(p, id).map((x) => x.t.n),
+            };
+          });
+          Object.assign(l, { qty: '', po: '', checks: {} });
+        }
+        converted[l.id] = l;
+        return l.id;
+      });
+    }
+    p.tiers = groups.length ? groups : blankTiers();
+    p.lines = converted;
+    delete p.scenes;
+    for (const l of lines(p))
+      if (l.checks.brand?.ok && confirmed.has(l.id)) l.checks.brand.sig = signature(p, l);
+  }
   function plan(a, month) {
     const [start, end] = period(a, month);
     const p = {
@@ -289,33 +370,80 @@ const Selection = (() => {
       end,
       version: 1,
       status: '草稿',
-      scenes: [],
+      channel: a.channel || '',
+      tiers: blankTiers(),
       lines: {},
       log: [],
       history: [],
     };
-    p.scenes.push(scene(p));
     return p;
+  }
+  function brandDefaults(g) {
+    const shipper = g.direct === '否' ? '' : g.shipper || '';
+    const material = g.direct === '否' ? '' : g.shipperCode || '';
+    return {
+      alias: g.name,
+      shipper,
+      material,
+      materialOwner: g.supplier === sfAccount || (material && g.supplier === shipper) ? 'brand' : '',
+      cost: g.cost ?? '',
+      rsp: g.rsp ?? '',
+      available: g.available ?? '',
+    };
   }
   function makeLine(g, useReference = true) {
     return {
       id: uid(),
       gift: snapshot(g),
-      alias: g.name,
-      shipper: g.shipper || '',
-      material: g.shipperCode || '',
-      materialOwner: g.supplier === sfAccount || (g.shipperCode && g.supplier === g.shipper) ? 'brand' : '',
-      cost: useReference ? (g.cost ?? '') : '',
-      rsp: useReference ? (g.rsp ?? '') : '',
-      available: useReference ? (g.available ?? '') : '',
+      ...brandDefaults(g),
+      copied: !useReference,
+      ...(!useReference && { cost: '', rsp: '', available: '' }),
       qty: '',
       po: '',
       memo: '',
       checks: {},
     };
   }
-  const places = (p) =>
-    p.scenes.flatMap((s) => s.tiers.flatMap((t) => t.refs.map((id, i) => ({ s, t, id, i, l: p.lines[id] }))));
+  // Fill only missing values in an unsubmitted working copy. A saved zero or a deliberate
+  // clear belongs to the activity, even when the library later receives a new value.
+  function prefillDraft(p, live = new Map(library().map((g) => [g.id, g]))) {
+    if (p.status !== '草稿' || p.version !== 1) return;
+    const oldCopy = p.log.some((entry) => entry.action === '复制上月选品');
+    const delivery = ['shipper', 'material', 'materialOwner'];
+    for (const l of lines(p)) {
+      if (l.copied ?? oldCopy) continue;
+      const g = live.get(l.gift.id);
+      if (g?.status !== '已上架' || g.supplier !== l.gift.supplier || Object.keys(l.checks).length || l.previousRows) continue;
+      const defaults = brandDefaults(g);
+      // Never combine an activity-specific shipping code with another shipper's defaults.
+      const keepDelivery = delivery.some(
+        (k) => l.cleared?.[k] || (present(l[k]) && l[k] !== defaults[k]),
+      );
+      for (const [k, value] of Object.entries(defaults)) {
+        if (keepDelivery && delivery.includes(k)) continue;
+        if (!present(l[k]) && !l.cleared?.[k] && present(value)) l[k] = value;
+      }
+    }
+  }
+  function selectGifts(p, tier, gifts, replaceIndex) {
+    if (!editable(p) || !p.tiers?.includes(tier)) throw Error('请先打开可编辑的坎级');
+    if (!gifts.length) throw Error('请先选择赠品');
+    if (replaceIndex !== undefined && (gifts.length !== 1 || !tier.refs[replaceIndex]))
+      throw Error('请为当前赠品选择一款替换品');
+    const ids = [...tier.refs.map((id) => p.lines[id].gift.id), ...gifts.map((g) => g.id)];
+    if (unique(ids).length !== ids.length) throw Error('同一坎级不能重复选择同款赠品');
+    const refs = gifts.map((g) => {
+      const l = makeLine(g);
+      p.lines[l.id] = l;
+      return l.id;
+    });
+    if (replaceIndex === undefined) tier.refs.push(...refs);
+    else {
+      tier.refs.splice(replaceIndex, 1, refs[0]);
+      clean(p);
+    }
+  }
+  const places = (p) => tiers(p).flatMap((t) => t.refs.map((id, i) => ({ t, id, i, l: p.lines[id] })));
   const uses = (p, id) => places(p).filter((x) => x.id === id);
   const lines = (p) => unique(places(p).map((x) => x.id)).map((id) => p.lines[id]);
   function clean(p) {
@@ -363,6 +491,47 @@ const Selection = (() => {
       rejected: items.some((t) => t.check?.ok === false),
     }));
   }
+  function checkStatus(p, l, role) {
+    if (role === 'sf' && !needsSF(l)) return l.materialOwner ? '随品牌方确认' : '待选择归属';
+    const check = l.checks[role];
+    if (check) return check.ok ? '已确认' : '已退回';
+    return p.status === '草稿' ? '未提交' : p.status === '已退回' ? '待重提' : '待确认';
+  }
+  const abnormal = (l) =>
+    issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok) || Object.values(l.checks).some((c) => !c.ok);
+  // A line belongs to its plan. The same gift may occur in several tiers and activities.
+  function reportRows(plans, f) {
+    const matches = (term, ...values) => !term || values.some((v) => String(v || '').toLowerCase().includes(term.toLowerCase()));
+    return plans.flatMap((plan) => {
+      if ((f.brand && plan.brand !== f.brand) || (f.status && plan.status !== f.status) ||
+        !matches(f.activity, plan.name, plan.code)) return [];
+      return lines(plan).filter((l) =>
+        (!f.supplier || l.gift.supplier === f.supplier) && matches(f.gift, l.alias, l.gift.name, l.gift.id) &&
+        (!f.tier || uses(plan, l.id).some(({t}) => t.n === +f.tier)) && (!f.only || abnormal(l)) &&
+        (!f.brandStatus || checkStatus(plan, l, 'brand') === f.brandStatus) &&
+        (!f.materialStatus || checkStatus(plan, l, 'sf') === f.materialStatus)
+      ).map((l) => ({ plan, l }));
+    });
+  }
+  // Even when a filter hides some lines, a brand is complete only after the entire activity is confirmed.
+  function progressSummary(rows) {
+    const groups = new Map();
+    let material = 0, materialDone = 0, brands = 0, brandsDone = 0;
+    for (const {plan, l} of rows) {
+      if (plan.status === '草稿') continue;
+      if (!groups.has(plan)) groups.set(plan, new Set());
+      groups.get(plan).add(l.gift.supplier);
+      if (needsSF(l)) {
+        material++;
+        if (l.checks.sf?.ok) materialDone++;
+      }
+    }
+    for (const [plan, names] of groups) {
+      brands += names.size;
+      brandsDone += brandProgress(plan).filter((g) => names.has(g.who) && g.approved).length;
+    }
+    return {brands, brandsDone, material, materialDone};
+  }
   function signature(p, l, role = 'brand') {
     if (role === 'sf')
       return JSON.stringify([
@@ -374,20 +543,8 @@ const Selection = (() => {
         l.shipper,
         l.material,
       ]);
-    // Include the placement context reviewed by this brand, but exclude internal cost and PO.
-    const usage = uses(p, l).map(({ s, t }) => [
-      s.name,
-      s.start,
-      s.end,
-      s.channel,
-      s.customer,
-      s.spec,
-      s.brands,
-      s.stages,
-      s.rule,
-      t.n,
-      t.note,
-    ]);
+    // Old stored signatures used an empty usage list. New approvals include the exact tier.
+    const usage = p.tiers ? uses(p, l.id).map(({ t }) => [t.n, t.note]) : [];
     return JSON.stringify([
       l.gift.id,
       l.gift.supplier,
@@ -401,8 +558,50 @@ const Selection = (() => {
       usage,
     ]);
   }
+  // Apply a pending brand's edits to the activity line only. Neither the library nor sibling tiers change.
+  function editConfirmation(p, l, form, pictures) {
+    if (p.status !== '确认中' || p.lines[l.id] !== l || l.checks.brand) throw Error('仅可修改待确认的赠品');
+    const patch = {},
+      product = {},
+      changed = [];
+    const assign = (target, original, key, label) => {
+      if (!Object.hasOwn(form, key)) return;
+      const value = String(form[key] ?? '').trim();
+      if (String(original[key] ?? '') !== value) {
+        target[key] = value;
+        changed.push(label);
+      }
+    };
+    for (const [k, label] of Object.entries({
+      name: '产品名称',
+      model: '产品型号',
+      supplierCode: '供应商物料号',
+    }))
+      assign(product, l.gift, k, label);
+    for (const [k, label] of Object.entries({
+      shipper: '发货商',
+      material: '发货物料号',
+      materialOwner: '物料号确认方',
+      rsp: '零售价',
+      available: '可用量',
+    }))
+      assign(patch, l, k, label);
+    const gift = { ...l.gift, ...product, image: pictures.image, extraImages: pictures.extraImages };
+    if (!gift.name?.trim() || !gift.model?.trim()) throw Error('请填写产品名称和产品型号');
+    if (!Array.isArray(gift.extraImages) || gift.extraImages.length > 2 || !image(gift))
+      throw Error('请保留 1 至 3 张产品图片');
+    if (JSON.stringify(images(gift)) !== JSON.stringify(images(l.gift))) changed.push('产品图片');
+    const updated = { ...l, ...patch, gift };
+    if (gift.supplier === sfAccount && updated.materialOwner !== 'brand')
+      throw Error('顺丰自有赠品由顺丰一并确认');
+    const invalid = issue(updated);
+    if (invalid.length) throw Error('请检查' + invalid.join('、'));
+    Object.assign(l, patch, { gift });
+    clearChanged(p, l);
+    return changed;
+  }
   function decide(p, l, ok, remark = '', canSupply = '', at = time(), role = 'brand') {
-    if (role === 'sf' && !needsSF(l)) throw Error('该物料号随赠品一并审核');
+    if (role === 'sf' && !needsSF(l)) throw Error('该物料号随赠品一并确认');
     const by = role === 'sf' ? sfAccount : l.gift.supplier;
     l.checks[role] = {
       ok,
@@ -427,50 +626,51 @@ const Selection = (() => {
     p.status = all.some((t) => t.check?.ok === false)
       ? '已退回'
       : all.length && all.every(passed)
-        ? '审核通过'
-        : '审核中';
+        ? '确认通过'
+        : '确认中';
   }
   function submit(p) {
     for (const l of lines(p)) clearChanged(p, l);
     for (const t of tasks(p)) if (!passed(t)) delete t.l.checks[t.role];
     refreshStatus(p);
   }
-  const locked = (p) => p.status === '审核通过';
+  const locked = (p) => p.status === '确认通过';
   function exportable(p) {
     if (!p || !locked(p)) return false;
     const all = tasks(p);
     return all.length > 0 && all.every(passed) && lines(p).every((l) => !issue(l).length);
   }
   const editable = (p) => ['草稿', '已退回'].includes(p.status);
-  function issue(l) {
-    return [
-      !l.alias.trim() && '展示名称',
-      !l.shipper.trim() && '发货商',
-      !l.material.trim() && '发货物料号',
-      !['brand', 'sf'].includes(l.materialOwner) && '物料号归属',
-      !image(l.gift) && '主图',
-      ...['cost', 'rsp', 'qty', 'available', 'po'].map((k, i) => {
-        const v = l[k];
-        return (
-          (!present(v) ? i < 3 : !validNumber(k, v)) && ['采购价', '零售价', '预估量', '可用量', '剩余 PO'][i]
-        );
-      }),
-    ].filter(Boolean);
+  function issueFields(l) {
+    const errors = {};
+    if (!l.alias.trim()) errors.alias = '展示名称';
+    if (!l.shipper.trim()) errors.shipper = '发货商';
+    if (!l.material.trim()) errors.material = '发货物料号';
+    if (!['brand', 'sf'].includes(l.materialOwner)) errors.materialOwner = '物料号归属';
+    if (!image(l.gift)) errors.image = '主图';
+    if (!validNumber('cost', l.cost)) errors.cost = '采购价';
+    if (!validNumber('rsp', l.rsp)) errors.rsp = '零售价';
+    if (!validNumber('qty', l.qty)) errors.qty = '预估量';
+    if (present(l.available) && !validNumber('available', l.available)) errors.available = '可用量';
+    if (present(l.po) && !validNumber('po', l.po)) errors.po = '剩余 PO';
+    return errors;
   }
+  const issue = (l) => Object.values(issueFields(l));
   function problems(p) {
     const list = [];
     const live = library();
-    if (!p.scenes.length) list.push({ msg: '请添加活动场景' });
-    for (const s of p.scenes) {
-      if (!s.tiers.some((t) => t.refs.length)) list.push({ sid: s.id, msg: s.name + ' 尚未选择赠品' });
-      if (s.start > s.end || s.start < p.start || s.end > p.end)
-        list.push({ sid: s.id, msg: s.name + ' 的时间超出活动周期' });
-    }
+    if (!lines(p).length) list.push({ msg: '请至少在一个坎级添加赠品' });
     for (const l of lines(p)) {
       const missing = issue(l);
       if (!live.some((g) => g.id === l.gift.id && g.status === '已上架'))
         missing.push('已下架或已移除，请替换');
-      if (missing.length) list.push({ id: l.id, msg: `${l.gift.name} · 请检查${missing.join('、')}` });
+      if (missing.length)
+        list.push({
+          id: l.id,
+          msg: `${uses(p, l.id)
+            .map(({ t }) => t.n + ' 听礼')
+            .join('、')} · ${l.gift.name} · 请检查${missing.join('、')}`,
+        });
     }
     return list;
   }
@@ -482,61 +682,43 @@ const Selection = (() => {
     p.history.push(clone(v));
     p.version++;
     p.status = '草稿';
+    prepareTiers(p);
     for (const line of lines(p)) line.checks = {};
-    log(p, '基于已通过的版本创建修订版');
+    log(p, '基于已确认的版本创建修订版');
   }
   function copyMonth(a, m, source) {
     const p = plan(a, m);
-    p.scenes = clone(source.scenes);
-    const remap = new Map();
-    for (const s of p.scenes) {
-      s.id = uid();
-      s.start = p.start;
-      s.end = p.end;
-      for (const t of s.tiers)
-        t.refs = t.refs.map((old) => {
-          if (!remap.has(old)) {
-            const orig = source.lines[old],
-              l = makeLine(orig.gift, false);
-            Object.assign(l, {
-              alias: orig.alias,
-              shipper: orig.shipper,
-              material: orig.material,
-              materialOwner: orig.materialOwner,
-            });
-            p.lines[l.id] = l;
-            remap.set(old, l.id);
-          }
-          return remap.get(old);
+    p.tiers = tiers(source).map((t) => {
+      const selected = new Set(),
+        refs = [];
+      for (const old of t.refs) {
+        const orig = source.lines[old];
+        if (selected.has(orig.gift.id)) continue;
+        selected.add(orig.gift.id);
+        const l = makeLine(orig.gift, false);
+        Object.assign(l, {
+          alias: orig.alias,
+          shipper: orig.shipper,
+          material: orig.material,
+          materialOwner: orig.materialOwner,
         });
-    }
+        p.lines[l.id] = l;
+        refs.push(l.id);
+      }
+      return { n: t.n, note: t.note, refs };
+    });
     return p;
   }
-  const scenarios = [
-    [
-      ['常规买赠', { 3: [1, 2, 3], 6: [4, 5, 6], 12: [7, 8] }],
-      ['山姆专享', { 3: [14], 6: [15, 2], 12: [8, 16] }],
-      ['沃尔玛专享', { 6: [17] }],
-      ['清货买赠', { 2: [50, 9], 4: [10, 11], 8: [12, 13] }],
-      ['南区清货', { 2: [50, 9], 4: [10, 11] }],
-      ['BD 买赠', { 3: [1, 2, 3], 6: [4, 5, 6], 12: [7, 8] }],
-    ],
-    [
-      ['常规买赠', { 3: [18, 19, 20, 52], 6: [21, 22, 23, 12], 12: [25, 24] }],
-      ['TOP NKA', { 3: [26, 27, 28, 15], 6: [29, 30, 31, 32], 12: [34, 33] }],
-      ['无人门店', { 3: [18, 19, 20, 52], 6: [21, 22, 23, 12] }],
-    ],
-    [
-      ['常规买赠', { 2: [35, 54], 3: [36, 37], 4: [38, 39], 6: [41, 40], 12: [42, 24] }],
-      ['无人门店', { 2: [35, 54], 4: [38, 39] }],
-      ['BD 买赠', { 2: [35, 54], 4: [38, 39], 6: [41, 40] }],
-    ],
-    [['常规买赠', { 4: [43, 44, 55], 6: [24, 45, 46], 12: [47, 48] }]],
-    [['线下及 BD', { 2: [49] }]],
+  const sampleTiers = [
+    { 3: [1, 2, 3, 14], 6: [4, 5, 6, 15, 2, 17], 12: [7, 8, 16], 2: [50, 9], 4: [10, 11], 8: [12, 13] },
+    { 3: [18, 19, 20, 52, 26, 27, 28, 15], 6: [21, 22, 23, 12, 29, 30, 31, 32], 12: [25, 24, 34, 33] },
+    { 2: [35, 54], 3: [36, 37], 4: [38, 39], 6: [41, 40], 12: [42, 24] },
+    { 4: [43, 44, 55], 6: [24, 45, 46], 12: [47, 48] },
+    { 2: [49] },
   ];
   // Explicit examples. Other samples may use the same shipper with a brand-owned code.
   function sampleOwner(l) {
-    return ['d1-1-28', 'd0-3-10'].includes(l.id) ? 'sf' : 'brand';
+    return ['d1-1-28', 'd0-3-10', 'd1-3-28', 'd0-4-10'].includes(l.id) ? 'sf' : 'brand';
   }
   // Loaded only by the example link, outside the five December plans.
   function sfExample() {
@@ -545,6 +727,7 @@ const Selection = (() => {
       '2027-01',
     );
     p.id = 'sf-demo';
+    p.tiers = blankTiers([3, 6]);
     for (const [id, owner, qty] of [
       ['SP-SF01', 'brand', 100],
       ['SP0010', 'sf', 200],
@@ -556,13 +739,12 @@ const Selection = (() => {
         materialOwner: owner,
         qty,
         available: 350,
-        cost: gift.cost ?? Math.round(gift.rsp * 0.46),
       });
       p.lines[l.id] = l;
-      p.scenes[0].tiers[id === 'SP0016' ? 1 : 0].refs.push(l.id);
+      p.tiers[id === 'SP0016' ? 1 : 0].refs.push(l.id);
     }
     submit(p);
-    log(p, '提交顺丰审核示例');
+    log(p, '提交顺丰确认示例');
     return p;
   }
   function seed() {
@@ -570,41 +752,26 @@ const Selection = (() => {
       seq: 0,
       plans: campaigns.map((a, i) => {
         const p = plan(a, '2026-12');
-        p.scenes = scenarios[i].map(([title, groups], j) => {
-          const s = scene(p, title);
-          s.customer = j ? title : '常规客户';
-          if (title.includes('BD')) s.channel = title === '线下及 BD' ? '线下及 BD' : 'BD';
-          if (title.includes('清货') || (title === 'BD 买赠' && i === 0)) s.stages.push('4段');
-          if (title === '沃尔玛专享') s.stages = ['3段'];
-          if (title === '山姆专享')
-            s.rule = '2段购买 3 / 6 / 12 听加送源悦 2段 400g，3段购买 6 / 12 听送实物赠品';
-          if (title.includes('清货')) s.rule = '按对应听数送实物赠品，效期判定月份为 2026 年 12 月';
-          s.tiers = Object.entries(groups).map(([n, photos]) => ({
-            n: +n,
-            note: i === 2 && +n === 3 ? '山姆专享' : i === 1 && +n === 12 ? '仅部分客户' : '',
-            refs: photos.map((photo) => {
-              const prev = Object.values(p.lines).find((l) => l.gift.photo === photo);
-              if (prev && !['南区清货', '山姆专享'].includes(title)) return prev.id;
-              const g = catalog.find((x) => x.photo === photo),
-                l = makeLine(g);
-              l.id = 'd' + i + '-' + j + '-' + photo;
-              l.materialOwner = sampleOwner(l);
-              l.cost = Math.round(g.rsp * 0.46);
-              l.rsp = g.rsp;
-              l.qty = 100 * (1 + ((photo * 3 + j) % 15));
-              l.available = 2500;
-              if (!i && photo === 3) l.available = 500;
-              if (!i && photo === 17) l.available = '';
-              if (!i && photo === 14) l.po = 200;
-              if (photo === 4 || photo === 23) l.material = '00179854';
-              p.lines[l.id] = l;
-              return l.id;
-            }),
-          }));
-          return s;
-        });
+        p.tiers = Object.entries(sampleTiers[i]).map(([n, photos]) => ({
+          n: +n,
+          note: i === 2 && +n === 3 ? '山姆专享' : i === 1 && +n === 12 ? '仅部分客户' : '',
+          refs: photos.map((photo) => {
+            const g = catalog.find((x) => x.photo === photo),
+              l = makeLine(g);
+            l.id = 'd' + i + '-' + n + '-' + photo;
+            l.materialOwner = sampleOwner(l);
+            l.qty = 100 * (1 + ((photo * 3) % 15));
+            if (!i && photo === 3) l.available = 500;
+            // An intentionally cleared quantity demonstrates the supply warning.
+            if (!i && photo === 17) Object.assign(l, { available: '', cleared: { available: true } });
+            if (!i && photo === 14) l.po = 200;
+            if (photo === 4 || photo === 23) l.material = '00179854';
+            p.lines[l.id] = l;
+            return l.id;
+          }),
+        }));
         p.id = 'sample' + i;
-        p.status = ['草稿', '审核中', '审核通过', '审核通过', '审核通过'][i];
+        p.status = ['草稿', '确认中', '确认通过', '确认通过', '确认通过'][i];
         const at = '2026-11-23 15:36';
         if (i)
           tasks(p).forEach(({ l, role }, idx) => {
@@ -639,8 +806,11 @@ const Selection = (() => {
     image,
     images,
     plan,
-    scene,
+    tiers,
+    prepareTiers,
     makeLine,
+    prefillDraft,
+    selectGifts,
     places,
     lines,
     uses,
@@ -652,14 +822,20 @@ const Selection = (() => {
     stats,
     vendors,
     brandProgress,
+    checkStatus,
+    abnormal,
+    reportRows,
+    progressSummary,
     exportable,
     tasks,
+    editConfirmation,
     decide,
     refreshStatus,
     submit,
     locked,
     editable,
     issue,
+    issueFields,
     problems,
     log,
     revise,

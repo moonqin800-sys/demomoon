@@ -15,25 +15,24 @@ const SelectionExport = (() => {
     妈妈粉: ['#a63d6a', '#ffecf4'],
   };
   function requireApproval(plans) {
-    if (!plans.length || !plans.every(D.exportable)) throw Error('请先完成品牌方审核及相关顺丰物料号确认。');
+    if (!plans.length || !plans.every(D.exportable)) throw Error('请先完成品牌方确认及相关顺丰物料号确认。');
   }
   function album(plans) {
     requireApproval(plans);
     const pages = [];
-    for (const p of plans)
-      for (const s of p.scenes) {
-        const [accent, tint] = themes[p.brand] || themes['源悦'];
-        const groups = [];
-        for (const t of s.tiers)
-          for (let i = 0; i < t.refs.length; i += 4)
-            groups.push({ t, ls: t.refs.slice(i, i + 4).map((id) => p.lines[id]) });
-        for (let i = 0; i < groups.length; i += 3) {
-          const part = groups.slice(i, i + 3);
-          pages.push(
-            `<article class="sheet" style="--accent:${accent};--tint:${tint}"><div class="sheet-inner"><div class="album-top"><h2>${esc(p.name)} · ${esc(s.name)}</h2><div>${s.start.replaceAll('-', '.')} – ${s.end.replaceAll('-', '.')}</div></div><div class="album-info">${[s.brands.join(' / '), s.stages.join('、'), s.spec, s.channel, s.customer].map(esc).join('　｜　')}</div><div class="album-table">${part.map(({ t, ls }) => `<div class="album-tier"><div class="level">${t.n} 听礼${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>${ls.map((l) => `<div class="album-item"><img src="${esc(D.image(l.gift))}" alt="${esc(l.alias)}"><strong>${esc(l.alias || l.gift.name)}</strong><span>RSP ${D.present(l.rsp) ? '¥' + esc(l.rsp) : '待填写'}</span></div>`).join('')}</div>`).join('')}</div><div class="album-bottom"><div>${esc(s.rule)}</div><b>审核通过 · V${p.version}　${String(pages.length + 1).padStart(2, '0')}</b></div></div></article>`,
-          );
-        }
+    for (const p of plans) {
+      const [accent, tint] = themes[p.brand] || themes['源悦'];
+      const groups = [];
+      for (const t of D.tiers(p))
+        for (let i = 0; i < t.refs.length; i += 4)
+          groups.push({ t, ls: t.refs.slice(i, i + 4).map((id) => p.lines[id]) });
+      for (let i = 0; i < groups.length; i += 3) {
+        const part = groups.slice(i, i + 3);
+        pages.push(
+          `<article class="sheet" style="--accent:${accent};--tint:${tint}"><div class="sheet-inner"><div class="album-top"><h2>${esc(p.name)}</h2><div>${p.start.replaceAll('-', '.')} – ${p.end.replaceAll('-', '.')}</div></div><div class="album-info">${[p.brand, p.channel].filter(Boolean).map(esc).join('　｜　')}</div><div class="album-table">${part.map(({ t, ls }) => `<div class="album-tier"><div class="level">${t.n} 听礼${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>${ls.map((l) => `<div class="album-item"><img src="${esc(D.image(l.gift))}" alt="${esc(l.alias)}"><strong>${esc(l.alias || l.gift.name)}</strong><span>RSP ${D.present(l.rsp) ? '¥' + esc(l.rsp) : '待填写'}</span></div>`).join('')}</div>`).join('')}</div><div class="album-bottom"><div>按对应听数赠送指定实物赠品</div><b>确认通过 · V${p.version}　${String(pages.length + 1).padStart(2, '0')}</b></div></div></article>`,
+        );
       }
+    }
     return pages;
   }
   // Native OOXML workbook. Images are anchored in rows and embedded in the ZIP, so the file opens offline.
@@ -94,7 +93,7 @@ const SelectionExport = (() => {
             all = D.uses(p, l.id);
           bucket.push([
             label,
-            all.map(({ s, t }) => s.name + ' ' + t.n + '听').join('\n'),
+            all.map(({ t }) => t.n + ' 听礼').join('\n'),
             l.gift.id,
             l.material,
             supplier,
@@ -118,17 +117,12 @@ const SelectionExport = (() => {
           ]);
         }
       }
-      const seen = new Set();
-      for (const { s, t, l } of D.places(p)) {
+      for (const { t, l } of D.places(p)) {
         config.push([
           label,
           p.code,
-          s.name,
-          s.channel,
-          s.customer,
-          s.brands.join('、'),
-          s.stages.join('、'),
-          s.spec,
+          p.brand,
+          p.channel || '',
           t.n,
           t.note,
           l.alias,
@@ -136,13 +130,10 @@ const SelectionExport = (() => {
           l.shipper,
           l.material,
           l.id,
-          seen.has(l.id) ? '共用，仅展示' : '计入备货',
-          s.start,
-          s.end,
-          s.rule,
+          p.start,
+          p.end,
           D.ownerName(l),
         ]);
-        seen.add(l.id);
       }
     }
     const sheets = [
@@ -170,7 +161,7 @@ const SelectionExport = (() => {
         name,
         cols: [
           '活动 / 版本',
-          '场景及坎级',
+          '对应坎级',
           '统一赠品编码',
           '发货物料号',
           '供应商',
@@ -203,12 +194,8 @@ const SelectionExport = (() => {
       cols: [
         '活动 / 版本',
         '活动代码',
-        '场景',
-        '渠道',
-        '适用客户',
         '品牌',
-        '阶段',
-        '规格',
+        '渠道',
         '坎级（听）',
         '例外条件',
         '展示名称',
@@ -216,13 +203,11 @@ const SelectionExport = (() => {
         '发货商',
         '发货物料号',
         '备货记录 ID',
-        '备货关系',
         '开始时间',
         '结束时间',
-        '机制说明',
         '物料号归属',
       ],
-      widths: [30, 28, 18, 16, 20, 20, 18, 14, 15, 20, 35, 18, 16, 21, 31, 18, 17, 17, 52, 18],
+      widths: [30, 28, 20, 16, 15, 20, 35, 18, 16, 21, 31, 17, 17, 18],
       rows: config,
       totals: [],
       prices: [],
@@ -260,7 +245,7 @@ const SelectionExport = (() => {
       zip = new JSZip(),
       xml = (path, s) => zip.file(path, decl + s),
       images = new Map();
-    const version = '审核通过',
+    const version = '确认通过',
       label = plans[0].month + ' 赠品备货 · ' + version;
     const overrides = [
       ['workbook.xml', 'spreadsheetml.sheet.main'],
@@ -294,7 +279,7 @@ const SelectionExport = (() => {
           [
             index === 0
               ? '每笔备货只统计一次。未填单价或数量的明细不计入金额，剩余 PO 仅记录。'
-              : '数量单位为件，金额单位为人民币元。同一备货记录在多个场景展示时只计一次。',
+              : '数量单位为件，金额单位为人民币元。按活动和坎级列出赠品，数量与金额以各产品品牌工作表为准。',
           ],
           25,
           () => 5,
