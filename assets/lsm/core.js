@@ -6,13 +6,19 @@
       .trim()
       .toLowerCase();
   const same = (a, b) => norm(a) === norm(b);
-  const kinds = { activity: '活动禁发', gift: '赠品禁发', material: '物料禁发' };
+  const kinds = { material: '物料禁发', gift: '赠品禁发' };
   const unique = (r) =>
-    JSON.stringify([
-      norm(r.code),
-      r.kind || 'white',
-      norm(r.kind === 'gift' ? r.gift : r.kind === 'material' ? r.material : ''),
-    ]);
+    JSON.stringify([r.kind || 'white', norm(r.kind ? r[r.kind] : r.code)]);
+  // Preserve the v1 store. Never expand a previously scoped rule without a review.
+  function migrateV1(saved) {
+    const rules = new Map();
+    for (const r of saved.black) {
+      if (!Object.hasOwn(kinds, r.kind) || !norm(r[r.kind]) || rules.has(unique(r))) continue;
+      const { code, name, ...rule } = r;
+      rules.set(unique(r), { ...rule, enabled: false, review: '旧版规则' });
+    }
+    return { ...saved, version: 2, revision: 0, black: [...rules.values()] };
+  }
   const batchValues = (s) => [
     ...new Set(
       String(s || '')
@@ -31,9 +37,7 @@
       !db.black.some(
         (r) =>
           r.enabled &&
-          same(r.code, order.code) &&
-          (r.kind === 'activity' ||
-            (r.kind === 'gift' && same(order.gift, r.gift)) ||
+          ((r.kind === 'gift' && same(order.gift, r.gift)) ||
             (r.kind === 'material' &&
               (same(order.material, r.material) || order.parts?.some(([m]) => same(m, r.material))))),
       )
@@ -73,33 +77,47 @@
       (o) => o.status === '可下发' && allowed(o, db) && (!date || availableDay(o) === date),
     );
   }
+  // Older runs saved the task timing but not the individual failure timestamp.
+  function failureQuery(db, date = day(), filters = {}) {
+    const rows = [];
+    for (const o of db.orders) {
+      if (o.status !== '下发失败' || !matches(o, filters)) continue;
+      let failedAt = o.failedAt;
+      if (!failedAt && o.execution) {
+        const task = db.history.find((h) => h.id === o.execution && h.failed.includes(o.id));
+        if (task) {
+          const i = task.ids.indexOf(o.id);
+          failedAt = i >= 0 && task.due ? time(new Date(receiptTime(task, i))) : task.time;
+        }
+      }
+      if (failedAt?.slice(0, 10) === date) rows.push({ ...o, failedAt });
+    }
+    return rows.sort((a, b) => b.failedAt.localeCompare(a.failedAt));
+  }
   function dispatchQuery(db, filters = {}, sent = false) {
     // Historical receipts must survive changes to the eligibility rules.
     let rows = sent
       ? db.orders.filter(
           (o) => o.status === '已下发' && (!filters.date || o.sentAt.slice(0, 10) === filters.date),
         )
-      : candidates(db, filters.date ?? day());
+      : candidates(db, filters.date ?? '');
     rows = rows.filter((o) => matches(o, filters));
     if (sent) return { rows: rows.sort((a, b) => b.sentAt.localeCompare(a.sentAt)) };
     const plan = allocate(rows, db.stock);
     if (filters.stock) rows = rows.filter((o) => plan.allocations.get(o.id).label === filters.stock);
     const groups = new Map();
     for (const o of rows) {
-      const key = JSON.stringify([o.code, o.batch, o.gift, o.shipper, o.material, o.dept]);
+      const key = JSON.stringify([o.code, o.gift, o.shipper, o.material, o.dept]);
+      const { label, parts } = plan.allocations.get(o.id);
       let group = groups.get(key);
       if (!group) {
-        group = { orders: [], labels: new Map(), qty: 0 };
+        // A shared item may already be partly allocated before this group's first order.
+        group = { orders: [], labels: new Map(), qty: 0, available: availableGifts(parts, db.stock) };
         groups.set(key, group);
       }
       group.orders.push(o);
       group.qty += o.qty;
-      const { label, available } = plan.allocations.get(o.id);
       group.labels.set(label, (group.labels.get(label) || 0) + 1);
-      if (available != null) {
-        group.available = Math.max(group.available ?? 0, available);
-        group.minAvailable = Math.min(group.minAvailable ?? available, available);
-      }
     }
     return { rows, plan, groups: [...groups.values()] };
   }
@@ -117,6 +135,10 @@
       needed: per * o.qty,
     }));
   }
+  function availableGifts(parts, stock) {
+    if (!parts.length || parts.some((p) => !Number.isFinite(stock[p.key]))) return null;
+    return Math.min(...parts.map((p) => Math.floor(Math.max(0, stock[p.key]) / p.per)));
+  }
   // Read-only allocation. A skipped logistics order never consumes the remaining components.
   function allocate(rows, stock) {
     const balance = { ...stock },
@@ -131,12 +153,9 @@
     for (const o of sorted) {
       const parts = demand(o),
         pending = o.status === '可下发';
-      const missing = parts.some((p) => !Number.isFinite(stock[p.key]));
       const availableStock = pending ? balance : stock;
-      const available =
-        !parts.length || missing
-          ? null
-          : Math.min(...parts.map((p) => Math.floor(Math.max(0, availableStock[p.key]) / p.per)));
+      const available = availableGifts(parts, availableStock);
+      const missing = parts.length > 0 && available == null;
       const deficits = missing
         ? []
         : parts.flatMap((p) => {
@@ -216,13 +235,16 @@
     }
     return db.pending;
   }
+  function receiptTime(batch, index) {
+    const start = batch.started ?? batch.due - 1250;
+    return start + Math.ceil(((batch.due - start) * (index + 1)) / batch.ids.length);
+  }
   // The demo derives individual receipts from a persisted start time. Reloading never resubmits.
   function progress(db, batch, now = Date.now()) {
-    const start = batch.started ?? batch.due - 1250;
     const orders = new Map(db.orders.map((o) => [o.id, o]));
     const items = batch.ids.map((id, i) => {
       const order = orders.get(id);
-      const at = start + Math.ceil(((batch.due - start) * (i + 1)) / batch.ids.length);
+      const at = receiptTime(batch, i);
       const status =
         now < at
           ? '等待回执'
@@ -254,6 +276,7 @@
       o.execution = batch.id;
       if (o.simulateFailure) {
         o.status = '下发失败';
+        o.failedAt = time(new Date(at));
         o.error = '发货商未受理，请在原物流管理入口处理';
         result.failed.push(o.id);
         for (const p of demand(o)) db.stock[p.key] += p.needed;
@@ -294,11 +317,12 @@
     return [...groups.values()];
   }
   function validate(rule, list) {
-    if (!norm(rule.code) || !norm(rule.name)) return '请填写活动代码和名称';
-    if (rule.kind && !Object.hasOwn(kinds, rule.kind)) return '禁发类型无效';
-    if (rule.kind === 'gift' && !norm(rule.gift)) return '请选择赠品';
-    if (rule.kind === 'material' && !norm(rule.material)) return '请填写物料号';
-    if (list.some((r) => r.id !== rule.id && unique(r) === unique(rule)))
+    if ('kind' in rule) {
+      if (!Object.hasOwn(kinds, rule.kind)) return '请选择物料禁发或赠品禁发';
+      if (rule.kind === 'gift' && !norm(rule.gift)) return '请填写赠品编号';
+      if (rule.kind === 'material' && !norm(rule.material)) return '请填写物料号';
+    } else if (!norm(rule.code) || !norm(rule.name)) return '请填写活动代码和名称';
+    if (list.some((r) => (!rule.id || r.id !== rule.id) && unique(r) === unique(rule)))
       return '该规则已存在，请勿重复添加';
     return '';
   }
@@ -307,9 +331,11 @@
     return records.map((r, i) => {
       const text = (...labels) =>
         String(labels.map((k) => r[k]).find((x) => x != null && x !== '') ?? '').trim();
-      const legacy = Object.hasOwn(r, '唯都不发货活动');
-      const label = text('禁发类型', '类型') || (legacy ? '活动禁发' : '');
+      const label = text('禁发类型', '类型');
       const kind = Object.keys(kinds).find((k) => [kinds[k], kinds[k].slice(0, 2)].includes(label));
+      const gift = text('赠品编码', '赠品编号', '赠品代码');
+      const material = text('物料号', '物料编码');
+      const item = kind === 'gift' && root.LsmData.gifts.find((g) => same(g.code, gift));
       const note = text('禁发原因', '备注', '原因');
       const review = !note
         ? '缺少备注'
@@ -318,30 +344,30 @@
           : '';
       const rule = {
         kind,
-        code: text('活动代码', '活动编码'),
-        name: text('活动名称', '唯都不发货活动', '活动名'),
-        gift: kind === 'gift' ? text('赠品编码', '赠品编号', '赠品代码') : '',
-        giftName: kind === 'gift' ? text('赠品名称') : '',
-        material: kind === 'material' ? text('物料号', '物料编码') : '',
+        gift: kind === 'gift' ? item?.code || gift : '',
+        giftName: kind === 'gift' ? item?.name || text('赠品名称') : '',
+        material: kind === 'material' ? material : '',
         note,
         sourceBy: text('原添加人', '添加人', '操作人'),
         review,
         enabled: !review && !['停用', '已停用', '禁用'].includes(text('状态', '启用状态')),
       };
-      let error = !kind ? '请指定禁发类型' : validate(rule, []);
-      if (kind === 'activity' && text('赠品编码', '赠品编号', '赠品代码', '物料号', '物料编码')) {
-        error = '活动禁发不能同时指定赠品或物料';
-      }
+      let error = validate(rule, []);
+      if (text('活动代码', '活动编码', '活动名称', '唯都不发货活动', '活动名'))
+        error = '含旧版范围，请按新版模板重新填写';
+      else if (gift && material) error = '物料号和赠品编号请分行填写';
       if (!error && keys.has(unique(rule))) error = '重复规则';
       if (!error) keys.add(unique(rule));
       return { line: r._line || i + 2, rule, error };
     });
   }
   root.LsmCore = {
+    migrateV1,
     allowed,
     query,
     availableDay,
     candidates,
+    failureQuery,
     dispatchQuery,
     progress,
     receiptSummary,

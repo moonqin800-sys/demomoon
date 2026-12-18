@@ -6,11 +6,11 @@
   const D = LsmData,
     C = LsmCore,
     X = LsmExcel,
-    storageKey = 'demomoon.lsm.v1';
+    storageKey = 'demomoon.lsm.v2';
   const pages = {
     lsmDispatch: ['dispatch', '一键下发物流'],
     lsmWhitelist: ['white', '白名单管理'],
-    lsmBlacklist: ['black', '黑名单管理'],
+    lsmBlacklist: ['black', '物料号赠品黑名单'],
   };
   const route = host.id.slice(0, -4),
     [view, title] = pages[route],
@@ -22,6 +22,7 @@
       (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x],
     );
   const icons = {
+    calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5',
     search: 'M20 20l-4.5-4.5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
     reset: 'M3 11a9 9 0 1 1 2.7 7M3 4v7h7',
     send: 'M21 3L3 10l8 3 3 8 7-18ZM11 13 21 3',
@@ -40,7 +41,7 @@
     `<button type="button" data-op="${act}" class="${cls}" ${extra}>${icon(ico)}${text}</button>`;
   const opt = (v, t, s = false) => `<option value="${esc(v)}"${s ? ' selected' : ''}>${esc(t)}</option>`;
   const tag = (t) =>
-    `<span class="tag ${{ 全部成功: 'good', 部分失败: 'amber', 全部失败: 'bad', 已受理: 'good', 待核实: 'amber', 已下发: 'good', 库存充足: 'good', 启用: 'good', 可下发: 'blue', 下发中: 'blue', 库存不足: 'amber', 下发失败: 'bad', 库存未知: 'amber', 待复核: 'amber' }[t] || ''}">${esc(t)}</span>`;
+    `<span class="tag ${{ 全部成功: 'good', 部分失败: 'amber', 全部失败: 'bad', 已受理: 'good', 待核实: 'amber', 下发成功: 'good', 库存充足: 'good', 启用: 'good', 可下发: 'blue', 下发中: 'blue', 库存不足: 'amber', 下发失败: 'bad', 库存未知: 'amber', 待复核: 'amber' }[t] || ''}">${esc(t)}</span>`;
   const datalist = (id, items) =>
     `<datalist id="${id}">${items.map((a) => opt(a.code, a.name)).join('')}</datalist>`;
   const codeLine = (name, code) => `${esc(name)}<span class="code">${esc(code)}</span>`;
@@ -53,7 +54,9 @@
     if (volatile) return structuredClone(memory);
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (saved?.version === 1) return saved;
+      if (saved?.version === 2) return saved;
+      const previous = JSON.parse(localStorage.getItem('demomoon.lsm.v1'));
+      if (previous?.version === 1) return C.migrateV1(previous);
     } catch {
       volatile = true;
     }
@@ -93,11 +96,10 @@
   }
   const filterLabels = {
     activity: '活动代码/名称',
-    gift: '赠品编码/名称',
+    date: '日期',
+    gift: black ? '赠品编号/名称' : '赠品编码/名称',
     batch: '批次号',
     phone: '收货人手机号',
-    stock: '库存状态',
-    date: '日期',
     execution: '任务号',
     shipper: '发货商',
     dept: '部门',
@@ -110,29 +112,167 @@
     material: '物料号',
     review: '复核标记',
   };
+  // Results live outside the clipped search panel, or inside the active modal.
+  function picker(source) {
+    return 'data-picker="' + source + '" role="combobox" aria-autocomplete="list" ' +
+      'aria-expanded="false" aria-haspopup="listbox" autocomplete="off" spellcheck="false"';
+  }
+  function bindPickers() {
+    const list = document.createElement('div');
+    list.id = 'lsm-options';
+    list.className = 'picker-menu';
+    list.setAttribute('role', 'listbox');
+    let active, items, cursor;
+    const isPicker = (el) => el.matches?.('input[data-picker]');
+    function dismiss() {
+      if (!active) return;
+      active.setAttribute('aria-expanded', 'false');
+      active.removeAttribute('aria-controls');
+      active.removeAttribute('aria-activedescendant');
+      list.remove();
+      active = null;
+    }
+    function position() {
+      if (!active) return;
+      const rect = active.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop || 0;
+      const bottom = top + (viewport?.height || innerHeight);
+      if (!rect.width || rect.bottom < top || rect.top > bottom) return dismiss();
+      const below = bottom - rect.bottom - 12, above = rect.top - top - 12;
+      const flip = below < Math.min(230, list.scrollHeight + 2) && above > below;
+      list.style.left = rect.left + 'px';
+      list.style.width = rect.width + 'px';
+      list.style.maxHeight = Math.max(0, Math.min(230, flip ? above : below)) + 'px';
+      list.style.top = (flip ? rect.top - list.offsetHeight - 5 : rect.bottom + 5) + 'px';
+    }
+    function move(index) {
+      list.children[cursor]?.classList.remove('pointed');
+      cursor = index;
+      const option = list.children[cursor];
+      if (!option) return active.removeAttribute('aria-activedescendant');
+      option.classList.add('pointed');
+      active.setAttribute('aria-activedescendant', option.id);
+      if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+      else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight)
+        list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
+    }
+    function open(input, typing = false) {
+      if (active && input !== active) dismiss();
+      const source = $('#' + input.dataset.picker);
+      if (!source) return;
+      active = input;
+      const choices = Array.from(source.options, (o) => ({ code: o.value, name: o.textContent }));
+      const value = C.norm(input.value);
+      const selected = choices.find((item) => C.norm(item.code) === value);
+      const key = selected && !typing ? '' : value;
+      items = choices.filter(({ code, name }) => C.norm(code + ' ' + name).includes(key));
+      const highlight = (text) => {
+        const start = key ? text.toLowerCase().indexOf(key) : -1;
+        if (start < 0) return esc(text);
+        const end = start + key.length;
+        return esc(text.slice(0, start)) + '<mark>' + esc(text.slice(start, end)) + '</mark>' +
+          esc(text.slice(end));
+      };
+      list.innerHTML = items.length
+        ? items.map((item, i) =>
+            '<div role="option" id="lsm-option-' + i + '" data-index="' + i +
+            '" aria-selected="' + (item === selected) + '"><span>' + highlight(item.name) +
+            '</span><span class="picker-code">' + highlight(item.code) + '</span></div>',
+          ).join('')
+        : '<div class="picker-empty" role="status">暂无匹配项</div>';
+      const owner = input.closest('dialog') || ui;
+      if (list.parentNode !== owner) owner.append(list);
+      list.setAttribute('aria-label', input.labels?.[0]?.textContent.trim() || '候选项');
+      input.setAttribute('aria-controls', list.id);
+      input.setAttribute('aria-expanded', 'true');
+      position();
+      if (!active) return;
+      list.scrollTop = 0;
+      cursor = -1;
+      move(typing ? -1 : items.indexOf(selected));
+    }
+    function choose(index) {
+      const input = active, item = items[index];
+      if (!input || !item) return;
+      dismiss();
+      input.value = item.code;
+      input.focus({ preventScroll: true });
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    // Keep focus on the input until an option is chosen, including on touch devices.
+    list.addEventListener('mousedown', (e) => e.preventDefault());
+    list.addEventListener('click', (e) => {
+      const row = e.target.closest('[role=option]');
+      if (row) choose(Number(row.dataset.index));
+    });
+    ui.addEventListener('click', ({ target, clientX }) => {
+      if (!isPicker(target)) return;
+      if (active === target && clientX >= target.getBoundingClientRect().right - 27) dismiss();
+      else open(target);
+    });
+    ui.addEventListener('input', (e) => {
+      if (isPicker(e.target) && e.isTrusted && !e.isComposing) open(e.target, true);
+    });
+    ui.addEventListener('compositionend', ({ target }) => {
+      if (isPicker(target)) open(target, true);
+    });
+    ui.addEventListener('keydown', (e) => {
+      if (!isPicker(e.target) || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!active) open(e.target);
+        if (!active || !items.length) return;
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        move(cursor === -1 && step < 0 ? items.length - 1 : (cursor + step + items.length) % items.length);
+      } else if (active && e.key === 'Enter' && cursor >= 0) {
+        e.preventDefault();
+        choose(cursor);
+      } else if (active && ['Enter', 'Escape', 'Tab'].includes(e.key)) {
+        if (e.key === 'Escape') e.preventDefault();
+        dismiss();
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!active) return;
+      const path = e.composedPath();
+      if (!path.includes(active) && !path.includes(list)) dismiss();
+    }, true);
+    ui.addEventListener('focusout', (e) => {
+      if (e.target === active) dismiss();
+    });
+    ui.addEventListener('reset', dismiss);
+    modal.addEventListener('close', dismiss);
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    ui.addEventListener('scroll', (e) => {
+      if (e.target !== list) position();
+    }, true);
+    window.visualViewport?.addEventListener('resize', position);
+    window.visualViewport?.addEventListener('scroll', position);
+    return dismiss;
+  }
   function field(k, placeholder, choices, batchLabel, list) {
     const label = filterLabels[k];
     const control = choices
       ? `<select name="${k}" id="filter-${k}">${opt('', placeholder)}${choices.map((v) => (Array.isArray(v) ? opt(...v) : opt(v, v))).join('')}</select>`
-      : `<input type="search" id="filter-${k}" name="${k}" placeholder="${placeholder}" ${list ? `list="${list}"` : ''} autocomplete="off">`;
+      : `<input type="search" id="filter-${k}" name="${k}" placeholder="${placeholder}" ${list ? picker(list) : 'autocomplete="off"'}>`;
     return `<label for="filter-${k}"><span>${label}</span><span class="control">${control}${batchLabel ? btn('batch-' + k, batchLabel, 'link') : ''}</span></label>`;
   }
   function searchForm() {
-    const ac = field('activity', '输入代码或名称', null, null, 'activities');
-    const gift = field('gift', '输入编码或名称', null, null, 'gifts');
     const state = field('enabled', '全部状态', ['启用', '停用']);
     const controls = black
-      ? ac +
-        field('kind', '全部类型', Object.entries(C.kinds)) +
-        state +
-        gift +
+      ? field('kind', '全部类型', Object.entries(C.kinds)) +
         field('material', '请输入物料号') +
-        field('review', '全部标记', ['待复核', '缺少备注', '历史地址异常'])
-      : ac + state;
+        field('gift', '输入编号或名称', null, null, 'gifts') +
+        state +
+        field('review', '全部标记', ['待复核', '旧版规则', '缺少备注', '历史地址异常'])
+      : field('activity', '输入代码或名称', null, null, 'activities') + state;
     const foot = `<div class="query-footer"><button type="submit" class="primary">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div>`;
-    return `<form id="search" class="box"><div class="filters ${view}">${controls}${view === 'white' ? foot : ''}</div>${view !== 'white' ? foot : ''}</form>`;
+    return `<form id="search" class="box"><div class="filters ${view}">${controls}${foot}</div></form>`;
   }
-  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261215-255">
+  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261216-271">
     <nav class="nav-mobile">${Object.entries(pages)
       .map(([k, [v, t]]) => `<a href="?menu=${k}"${v === view ? ' aria-current="page"' : ''}>${t}</a>`)
       .join('')}</nav>
@@ -141,6 +281,7 @@
     <p class="sm-note" id="footerNote"></p><div id="lists"></div><div id="toast" role="status" class="toast" hidden></div>
     <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>`;
   const modal = $('dialog');
+  const dismissPicker = bindPickers();
   function show(title, body, footer = btn('close', '关闭'), width = '') {
     modal.className = width;
     modal.innerHTML = `<div class="dialog-title"><h2 id="dialogTitle">${esc(title)}</h2>${btn('close', '', '', 'close', 'aria-label="关闭弹窗"')}</div><div class="content">${body}<p class="error" role="alert"></p></div><div class="dialog-foot">${footer}</div>`;
@@ -167,18 +308,16 @@
     `<div class="scroll ${cls}" tabindex="0"><table style="min-width:${columns.reduce((n, c) => n + c[1], 0)}px"><colgroup>${columns.map((c) => `<col style="width:${c[1]}px">`).join('')}</colgroup><thead><tr>${columns.map((c) => `<th scope="col" class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${body.map((line) => `<tr>${line.map((v, i) => `<td class="${columns[i][2] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function masterActivities() {
     const all = new Map();
-    for (const r of [...D.activities, ...db.white, ...db.black])
-      if (!r.sample) all.set(C.norm(r.code), r);
+    for (const r of [...D.activities, ...db.white]) all.set(C.norm(r.code), r);
     return [...all.values()];
   }
   function listTable(slice) {
     const columns = black
       ? [
           ['禁发类型', 86, 'pin'],
-          ['活动名称 / 代码', 168],
-          ['赠品名称 / 编码', 135],
-          ['物料号', 94],
-          ['禁发原因', 151],
+          ['物料号', 110],
+          ['赠品名称 / 编号', 150],
+          ['禁发原因', 170],
           ['状态', 82],
           ['操作人', 80],
           ['操作时间', 155],
@@ -202,9 +341,8 @@
         return black
           ? [
               esc(C.kinds[r.kind]),
-              codeLine(r.name, r.code),
-              r.gift ? codeLine(r.giftName || '—', r.gift) : '—',
               esc(r.material || '—'),
+              r.gift ? codeLine(r.giftName || '—', r.gift) : '—',
               `${esc(r.note || '—')}${r.review ? `<span class="code"><span class="tag amber">${esc(r.review)} · 待复核</span></span>` : ''}`,
               status,
               esc(r.by),
@@ -226,8 +364,9 @@
     );
   }
   const selected = new Set();
-  const tabFilters = { ready: { date: D.day() }, sent: { date: D.day() } };
+  const tabFilters = { ready: {}, sent: { date: D.day() }, failed: {} };
   let dayKey = D.day(),
+    readyQueried = false,
     tab = db.pending ? 'running' : 'ready',
     groups = [],
     orders = [],
@@ -237,19 +376,36 @@
     submitting = false;
   function dispatchSearch() {
     const sent = tab === 'sent';
+    const failed = tab === 'failed';
     const choices = (key) => [...new Set(db.orders.map((o) => o[key]))];
-    const date = `<label><span>${sent ? '成功日期' : '可下发日期'}</span><input type="date" name="date" id="filter-date" value="${D.day()}" max="${D.day()}" required></label>`;
-    return `<form id="search" class="box dispatch-form"><div class="filters dispatch">${date}
-    ${field('activity', '代码或名称', null, null, 'activities')}${field('gift', '编号或名称', null, null, 'gifts')}
-    ${sent ? field('execution', '输入任务号') : field('stock', '全部库存', ['库存充足', '库存不足', '库存未知', '无需校验'])}
-    ${field('shipper', '全部发货商', choices('shipper'))}${field('batch', '输入批次号')}
-    ${field('dept', '全部部门', choices('dept'))}${field('material', '输入物料号')}
+    const activity = field('activity', '代码或名称', null, null, 'activities');
+    const gift = field('gift', '编号或名称', null, null, 'gifts');
+    const shipper = field('shipper', '全部发货商', choices('shipper'));
+    const dept = field('dept', '全部部门', choices('dept'));
+    const primary = sent
+      ? activity + gift + field('execution', '输入任务号') + shipper
+      : activity + gift + shipper + dept;
+    const batch = field('batch', '输入批次号');
+    const extra = sent ? batch + dept : (failed ? field('execution', '输入任务号') : '') + batch;
+    const hint = sent
+      ? '仅显示今日下发成功的订单，导出范围与查询结果一致。'
+      : failed
+        ? '仅显示今日明确失败的物流单。回执待核实的订单请查看「下发中」。'
+        : '「查询」查看全部日期，「今日查询」按当前条件查看今天的订单。';
+    return `<form id="search" class="box dispatch-form"><div class="filters dispatch">
+    ${primary}${extra}${field('material', '输入物料号')}
     ${field('logistics', '输入物流ID', null, '批量物流ID')}${field('type', '全部类型', choices('type'))}
     ${field('phone', '输入手机号', null, '批量手机号')}${field('register', '输入手机号')}
     ${field('region', '全部地区', [...new Set(D.regions.flatMap((r) => [r.split(' / ')[0], r.split(' / ').slice(0, 2).join(' / '), r]))])}</div>
-    <div class="query-footer"><span class="hint">${icon('info')}${sent ? '按发货商受理成功日期查询，导出包含成功汇总和明细。' : '今日一键下发覆盖今天全部可下发订单，不受筛选和勾选限制。'}</span>${btn('expand', '更多筛选', 'link', '', 'aria-expanded="false"')}<button class="primary" type="submit">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div></form>`;
+    <div class="query-footer">
+      <span class="hint">${icon('info')}${hint}</span>
+      ${btn('expand', '更多筛选', 'link', '', 'aria-expanded="false"')}
+      <button class="${tab === 'ready' ? '' : 'primary'}" type="submit">${icon('search')}查询</button>
+      ${btn('clear', '重置', '', 'reset')}
+    </div></form>`;
   }
   function mountSearch() {
+    dismissPicker();
     $('#query-area').innerHTML = tab === 'running' ? '' : dispatchSearch();
     if (tab === 'running') return;
     filters = tabFilters[tab];
@@ -277,9 +433,10 @@
     const success = db.orders.filter((o) => o.status === '已下发' && o.sentAt.startsWith(dayKey));
     $('#states').innerHTML =
       [
-        ['ready', '可下发', today.length + ' 单'],
+        ['ready', '可下发', readyQueried ? C.candidates(db, '').length + ' 单' : '待查询'],
         ['running', '下发中', db.pending ? '1 个任务' : '0 个任务'],
-        ['sent', '已下发', success.length + ' 单'],
+        ['sent', '今日下发成功', success.length + ' 单'],
+        ['failed', '今日下发失败', C.failureQuery(db, dayKey).length + ' 单'],
       ]
         .map(([key, label, count]) =>
           btn(
@@ -295,13 +452,6 @@
   const checkbox = (key, name) => `<input type="checkbox" data-pick="${key}" aria-label="${esc(name)}">`;
   const labels = (g) =>
     [...g.labels].map(([k, v]) => tag(k) + (g.labels.size > 1 ? ` ${v} 单` : '')).join('<br>');
-  function stockRange(g) {
-    return g.available == null
-      ? '—'
-      : g.available === g.minAvailable
-        ? g.available
-        : `${g.minAvailable}–${g.available}`;
-  }
   function missingParts(o) {
     return plan.allocations
       .get(o.id)
@@ -314,18 +464,18 @@
     );
   }
   function groupTable(slice) {
-    return table(
+    const note = `<div class="stock-note">${icon('info')}<span>多个活动共享物料库存，按填址时间顺序分配。点击「待下发单数」查看每单分配前的可用库存。</span></div>`;
+    return note + table(
       [
         [checkbox('page', '全选本页'), 44, 'pin select-cell'],
         ['活动名称 / 代码', 153],
-        ['赠品名称 / 编号', 139],
+        ['赠品名称 / 编号', 145],
+        ['物料号', 101],
         ['发货商 / 部门', 123],
         ['待下发单数', 91, 'number'],
         ['赠品数量', 79, 'number'],
         ['可用库存', 79, 'number'],
         ['库存状态', 123],
-        ['物料号 / 产品名称', 132],
-        ['批次号', 125],
       ],
       slice.map((g) => {
         const o = g.orders[0],
@@ -334,13 +484,12 @@
           checkbox(index, '选择' + o.name + ' ' + o.giftName + ' ' + g.orders.length + '单'),
           codeLine(o.name, o.code),
           codeLine(o.giftName, o.gift),
+          esc(o.material),
           codeLine(o.shipper, o.dept),
           btn('members', g.orders.length + ' 单', 'link record', '', 'data-index="' + index + '"'),
           g.qty,
-          stockRange(g),
+          g.available ?? '—',
           labels(g),
-          codeLine(o.material, productName(o)),
-          esc(o.batch),
         ];
       }),
       'main-table dispatch groups',
@@ -353,22 +502,45 @@
         ['成功时间 / 任务号', 175],
         ['活动名称 / 代码', 163],
         ['赠品名称 / 编号', 150],
+        ['物料号', 100],
         ['发货商', 86],
         ['成功数量', 90, 'number'],
-        ['物料号', 100],
         ['部门', 145],
-        ['批次号', 145],
       ],
       slice.map((o) => [
         btn('detail', esc(o.id), 'link record', '', `data-id="${esc(o.id)}"`),
         codeLine(o.sentAt, o.execution || '历史下发'),
         codeLine(o.name, o.code),
         codeLine(o.giftName, o.gift),
+        esc(o.material),
         esc(o.shipper),
         o.qty,
-        esc(o.material),
         esc(o.dept),
-        esc(o.batch),
+      ]),
+      'main-table dispatch',
+    );
+  }
+  function failedTable(slice) {
+    return table(
+      [
+        ['物流ID', 108, 'pin'],
+        ['失败时间 / 任务号', 173],
+        ['活动名称 / 代码', 147],
+        ['赠品名称 / 编号', 137],
+        ['物料号', 90],
+        ['发货商 / 部门', 130],
+        ['数量', 64, 'number'],
+        ['失败原因', 172],
+      ],
+      slice.map((o) => [
+        btn('detail', esc(o.id), 'link record', '', `data-id="${esc(o.id)}"`),
+        codeLine(o.failedAt, o.execution || '—'),
+        codeLine(o.name, o.code),
+        codeLine(o.giftName, o.gift),
+        esc(o.material),
+        codeLine(o.shipper, o.dept),
+        o.qty,
+        `<span class="red">${esc(o.error || '未返回失败原因')}</span>`,
       ]),
       'main-table dispatch',
     );
@@ -390,10 +562,16 @@
     const n = selected.size;
     $('#tools').innerHTML =
       `<div class="row">${btn('selected', `勾选下发（${n}）`, 'outline-send', 'send', db.pending || !n ? 'disabled' : '')}${btn('export', '查询导出', '', 'download', orders.length ? '' : 'disabled')}</div>
-    <div class="row"><span class="total-label">今日全部活动</span>${btn('dispatch', `今日一键下发（${today.length}）`, 'primary', 'send', db.pending || !today.length ? 'disabled' : '')}</div>`;
+    <div class="row today-actions">
+      ${btn('searchToday', '今日查询', 'today-query', 'calendar', `aria-pressed="${!!filters.date}"`)}
+      <span class="total-label">今日全部活动</span>${btn('dispatch', readyQueried ? `今日一键下发（${today.length}）` : '今日一键下发', 'primary', 'send', db.pending || !today.length ? 'disabled' : '')}</div>`;
+    if (!readyQueried) {
+      $('#selection').replaceChildren();
+      return;
+    }
     const stockCount = (type) => orders.filter((o) => plan.allocations.get(o.id).label === type).length;
     $('#selection').innerHTML =
-      `<div class="row"><span>查询命中 <b>${orders.length}</b> 单</span><span>已选 <b>${n}</b> 单</span>${orders.length ? btn('selectAll', n === orders.length ? '取消全选' : `全选本次查询 ${orders.length} 单`, 'link') : ''}${n && n < orders.length ? btn('unpick', '清空已选', 'link') : ''}</div><div class="statline"><span class="warning">库存不足 <b>${stockCount('库存不足')}</b> 单</span><span>库存未知 <b>${stockCount('库存未知')}</b> 单</span></div>`;
+      `<div class="row"><span>${filters.date ? '仅今日' : '全部日期'} · 查询命中 <b>${orders.length}</b> 单</span><span>已选 <b>${n}</b> 单</span>${orders.length ? btn('selectAll', n === orders.length ? '取消全选' : `全选本次查询 ${orders.length} 单`, 'link') : ''}${n && n < orders.length ? btn('unpick', '清空已选', 'link') : ''}</div><div class="statline"><span class="warning">库存不足 <b>${stockCount('库存不足')}</b> 单</span><span>库存未知 <b>${stockCount('库存未知')}</b> 单</span></div>`;
   }
   function members(index) {
     const g = groups[index],
@@ -407,7 +585,7 @@
             ['物流ID', 110],
             ['填址时间', 164],
             ['赠品数量', 88, 'number'],
-            ['可用库存', 86, 'number'],
+            ['本单分配前库存', 120, 'number'],
             ['库存状态', 106],
           ],
           g.orders.map((o) => {
@@ -429,13 +607,17 @@
     syncSelection();
   }
   function renderDispatch() {
-    today = C.candidates(db);
+    today = readyQueried ? C.candidates(db) : [];
     navigation();
     const running = tab === 'running',
-      sent = tab === 'sent';
+      sent = tab === 'sent',
+      failed = tab === 'failed',
+      waiting = tab === 'ready' && !readyQueried;
     $('.data-panel').hidden = running;
+    $('.data-panel').classList.toggle('awaiting-query', waiting);
     $('#jobs').hidden = !running;
-    $('#selection').hidden = tab !== 'ready';
+    $('#selection').hidden = tab !== 'ready' || waiting;
+    $('#pager').hidden = waiting;
     $('#banner').innerHTML = '';
     $('#footerNote').textContent = '';
     if (running) {
@@ -452,28 +634,59 @@
         `<div class="banner"><span class="hint"><span class="busy"></span>正在下发 ${db.pending.ids.length} 单</span>${btn('progress', '查看进度', 'link')}</div>`;
     else if (completed)
       $('#banner').innerHTML =
-        `<div class="banner"><span>任务已完成 · 成功 ${completed.success} 单，失败 ${completed.failed.length} 单</span><div class="row">${btn('lastResult', completed.failed.length ? '查看失败明细' : '查看任务详情', 'link')}${sent ? '' : btn('receipts', '查看已下发', 'link')}</div></div>`;
-    if (!sent && !db.pending && !db.orders.some((o) => C.availableDay(o) === dayKey)) {
+        `<div class="banner"><span>任务已完成 · 成功 ${completed.success} 单，失败 ${completed.failed.length} 单</span><div class="row">${btn('lastResult', '查看任务详情', 'link')}${!failed && completed.failed.length ? btn('failures', '查看失败明细', 'link') : ''}${!sent && completed.success ? btn('receipts', '查看今日下发成功', 'link') : ''}</div></div>`;
+    if (tab === 'ready' && !db.pending && !db.orders.some((o) => C.availableDay(o) === dayKey)) {
       $('#banner').innerHTML =
-        `<div class="banner"><span>本机仅有历史演示订单，可按日期查询。载入今日样例会保留已有名单、库存和记录。</span>${btn('demoToday', '载入今日演示单', 'link')}</div>`;
+        `<div class="banner"><span>本机仅有历史演示订单，点击「查询」可查看全部日期。载入今日样例会保留已有名单、库存和记录。</span>${btn('demoToday', '载入今日演示单', 'link')}</div>`;
     }
-    const result = C.dispatchQuery(db, filters, sent);
+    if (waiting) {
+      orders = [];
+      groups = [];
+      rows = [];
+      plan = null;
+      syncSelection();
+      $('#data').innerHTML = `<div class="query-start">
+        <svg viewBox="0 0 112 84" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="55" cy="74" rx="46" ry="5" fill="#e7eef7"/>
+          <rect x="19" y="13" width="67" height="57" rx="8" fill="#fff" stroke="#8cb8e5" stroke-width="2"/>
+          <path d="M19 30v-9a8 8 0 0 1 8-8h51a8 8 0 0 1 8 8v9" fill="#cce4fc"/>
+          <path d="M34 8v11M71 8v11" stroke="#3779bd" stroke-width="4"/>
+          <path d="M31 41h25M31 51h15M31 61h19" stroke="#a3c4e7" stroke-width="4"/>
+          <circle cx="76" cy="51" r="16" fill="#e3f8f5" stroke="#008573" stroke-width="4"/>
+          <path d="m88 63 12 12" stroke="#008573" stroke-width="6"/>
+          <path d="m69 51 5 5 9-10" stroke="#008573" stroke-width="3"/>
+        </svg>
+        <h3>请先点击「今日查询」</h3>
+        <p>拉取今日可下发订单，核对数量和库存后再下发。</p>
+      </div>`;
+      $('#pager').replaceChildren();
+      schedule();
+      return;
+    }
+    const result = failed
+      ? { rows: C.failureQuery(db, dayKey, filters) }
+      : C.dispatchQuery(db, filters, sent);
     orders = result.rows;
     groups = result.groups || [];
-    rows = sent ? orders : groups;
+    rows = sent || failed ? orders : groups;
     plan = result.plan;
     queriedAt = D.time();
-    if (sent) {
+    if (failed) {
       $('#tools').innerHTML =
-        `<div class="statline"><span>下发成功 <b>${orders.length}</b> 单</span><span>赠品合计 <b>${C.sum(orders)}</b> 份</span></div>${btn('daily', '已下发导出', 'primary', 'download', orders.length ? '' : 'disabled')}`;
+        `<div class="statline"><span>下发失败 <b class="red">${orders.length}</b> 单</span><span>赠品合计 <b>${C.sum(orders)}</b> 份</span></div>${btn('exportFailed', '失败明细导出', 'primary', 'download', orders.length ? '' : 'disabled')}`;
+    } else if (sent) {
+      $('#tools').innerHTML =
+        `<div class="statline"><span>${esc(filters.date)} · 下发成功 <b>${orders.length}</b> 单</span><span>赠品合计 <b>${C.sum(orders)}</b> 份</span></div>${btn('daily', '下发成功导出', 'primary', 'download', orders.length ? '' : 'disabled')}`;
     } else {
       const ids = new Set(orders.map((o) => o.id));
       for (const id of selected) if (!ids.has(id)) selected.delete(id);
     }
     $('#footerNote').textContent =
-      (sent
-        ? '按发货商、赠品、物料、部门汇总，另附成功明细。'
-        : '点击待下发单数查看或勾选明细。可用库存显示各单按填址顺序分配前的可用份数范围，提交前重新核算。') +
+      (failed
+        ? '失败单不参与今日一键下发。点击物流 ID 查看详情，请在原物流管理入口处理。'
+        : sent
+          ? '按发货商、赠品、物料、部门汇总，另附成功明细。'
+          : '点击待下发单数查看或勾选明细。今日一键下发覆盖今天全部可下发订单，不受筛选和勾选限制。') +
       ' 查询时间 ' +
       queriedAt +
       (volatile ? ' 当前无法使用本地存储，刷新后数据将重置。' : '');
@@ -484,13 +697,13 @@
     const n = Math.max(1, Math.ceil(rows.length / size));
     page = Math.max(1, Math.min(n, page));
     const slice = rows.slice((page - 1) * size, page * size);
+    const renderTable = dispatch ? { ready: groupTable, sent: sentTable, failed: failedTable }[tab] : listTable;
+    const emptyLabel = dispatch && tab === 'failed' && !Object.keys(filters).length
+      ? '今日暂无下发失败的订单'
+      : '暂无符合条件的' + (dispatch ? '物流单' : '名单记录');
     $('#data').innerHTML = slice.length
-      ? dispatch
-        ? tab === 'sent'
-          ? sentTable(slice)
-          : groupTable(slice)
-        : listTable(slice)
-      : `<div class="empty"><h3>暂无符合条件的${dispatch ? '物流单' : '名单记录'}</h3>${btn('clear', '重置查询条件', 'link')}</div>`;
+      ? renderTable(slice)
+      : `<div class="empty"><h3>${emptyLabel}</h3>${btn('clear', '重置查询条件', 'link')}</div>`;
     syncSelection();
     const nums = [...new Set([1, page - 1, page, page + 1, n])]
       .filter((i) => i > 0 && i <= n)
@@ -499,7 +712,8 @@
       `<span>共 ${rows.length} 条${dispatch && tab === 'ready' ? '汇总 · ' + orders.length + ' 单' : ''}</span><div class="pg"><select id="size" aria-label="每页条数">${[10, 20, 50, 100].map((v) => opt(v, v + ' 条/页', v === size)).join('')}</select>${btn('prev', '', '', 'left', `aria-label="上一页"${page === 1 ? ' disabled' : ''}`)}${nums.map((v, i) => (v - nums[i - 1] > 1 ? ' … ' : '') + btn('page', v, v === page ? 'current' : '', '', `data-page="${v}"${v === page ? ' aria-current="page"' : ''}`)).join('')}${btn('next', '', '', 'right', `aria-label="下一页"${page === n ? ' disabled' : ''}`)}</div>`;
   }
   function render() {
-    $('#lists').innerHTML = datalist('activities', masterActivities()) + datalist('gifts', D.gifts);
+    $('#lists').innerHTML =
+      (black ? '' : datalist('activities', masterActivities())) + datalist('gifts', D.gifts);
     if (dispatch) return renderDispatch();
     rows = C.query(db, view, filters);
     const review = db.black.filter((r) => r.review).length;
@@ -518,22 +732,27 @@
     $('#tools').innerHTML = `<div class="row">${ops}</div><div class="statline">${stats}</div>`;
     $('#footerNote').textContent =
       (black
-        ? '赠品和物料仅在指定活动内禁发。黑名单优先于白名单。历史样例已脱敏，导入文件只在本地解析。'
+        ? '规则对所有活动生效。命中赠品编号、物料号或套组内任一物料号的待发订单均禁止下发。'
         : '只允许启用的活动进入一键下发物流，仍须通过黑名单及固定禁发规则校验。') +
       (volatile ? ' 当前无法使用本地存储，刷新后数据将重置。' : '');
     paginate();
     schedule();
   }
-  function collect() {
-    return Object.fromEntries(
+  // Remember the submitted scope for exports, selection checks and tab changes.
+  function collect(todayOnly = !!filters.date) {
+    const values = Object.fromEntries(
       [...new FormData($('#search'))].map(([k, v]) => [k, v.trim()]).filter(([, v]) => v),
     );
+    if (dispatch && (tab === 'sent' || (tab === 'ready' && todayOnly))) values.date = D.day();
+    return values;
   }
-  function search() {
+  function search(todayOnly) {
+    dismissPicker();
     db = read();
     if (dispatch && tab === 'running') return render();
-    filters = collect();
+    filters = collect(todayOnly);
     if (dispatch) {
+      if (tab === 'ready') readyQueried = true;
       tabFilters[tab] = filters;
       selected.clear();
     }
@@ -589,15 +808,14 @@
       ['物料号', o.material],
       ['物料乘数', o.factor],
       ['数量', o.qty],
-      ['库存状态', a.label],
-      ['可用库存', a.available ?? '—'],
+      ...(plan ? [['库存状态', a.label], ['本单分配前库存', a.available ?? '—']] : [['任务号', o.execution || '—']]),
       ['活动类型', o.type],
       ['收货人手机号', o.phone],
       ['注册人手机号', o.register],
       ['物流省市区', o.region],
       ['填址时间', o.filled],
-      ['下发状态', o.status],
-      ['下发时间', o.sentAt || '—'],
+      ['下发状态', o.status === '已下发' ? '下发成功' : o.status],
+      o.failedAt ? ['失败时间', o.failedAt] : ['下发时间', o.sentAt || '—'],
     ];
     show(
       '物流明细',
@@ -616,7 +834,7 @@
                 p.needed,
                 Number.isFinite(db.stock[p.key]) ? Math.max(0, db.stock[p.key]) : '未知',
               ]),
-            )}<p class="sm-note">物料表显示当前库存。待发单的可用库存按填址顺序扣除前序订单需求，再折算为完整赠品份数。</p>`
+            )}<p class="sm-note">物料表显示当前库存。本单分配前库存按填址顺序扣除前面已分配的物料，再折算为完整赠品份数。</p>`
           : '') +
         (o.error ? `<p class="note warn">${esc(o.error)}</p>` : ''),
       btn('close', '关闭'),
@@ -809,18 +1027,18 @@
             esc(o.id),
             esc(o.name),
             esc(o.giftName),
-            tag(fails.has(o.id) ? '下发失败' : '已下发'),
+            tag(fails.has(o.id) ? '下发失败' : '下发成功'),
             esc(o.error || '—'),
           ]),
         ),
       btn('close', '关闭') +
-        (r.success
+        (details.some((o) => !fails.has(o.id) && o.sentAt?.startsWith(dayKey))
           ? btn(
               'receipts',
-              '查看已下发',
+              '查看今日成功明细',
               'primary',
               '',
-              `data-task="${esc(r.id)}" data-date="${esc(r.time.slice(0, 10))}"`,
+              `data-task="${esc(r.id)}"`,
             )
           : ''),
       'wide',
@@ -908,8 +1126,9 @@
     if (dispatch) {
       completed = result;
       if (tab === 'running' && !modal.open) {
-        tabFilters.sent = { date: result.time.slice(0, 10) };
-        changeTab('sent');
+        tabFilters.sent = { date: D.day() };
+        tabFilters.failed = {};
+        changeTab(result.success ? 'sent' : 'failed');
         return;
       }
     }
@@ -923,36 +1142,30 @@
   }
   function editRule(r = {}) {
     changeRev = db.revision;
-    const kind = r.kind || 'activity',
-      candidates = masterActivities();
+    const kind = r.kind || 'material';
     show(
       (r.id ? '编辑' : '新增') + (black ? '黑名单' : '白名单'),
       `<form id="edit" class="edit" data-id="${esc(r.id || '')}">
       ${
         black
-          ? `<label>禁发类型<select name="kind">${Object.entries(C.kinds)
+          ? `<label><span>禁发类型 <b>*</b></span><select autofocus name="kind">${Object.entries(C.kinds)
               .map(([k, t]) => opt(k, t, k === kind))
-              .join('')}</select></label>`
-          : ''
-      }
-      <label><span>活动代码 <b>*</b></span><input autofocus name="code" list="activities" autocomplete="off" value="${esc(r.code)}" placeholder="搜索活动代码或名称，选择活动" required></label>
-      <label><span>活动名称 <b>*</b></span><input name="name" value="${esc(r.name)}" placeholder="选择活动后自动带出" readonly required></label>
-      ${
-        black
-          ? `<label data-field="gift"><span>赠品编号 <b>*</b></span><input name="gift" list="gifts" value="${esc(r.gift)}" placeholder="搜索赠品编号或名称"></label>
+              .join('')}</select></label>
+      <label data-field="gift"><span>赠品编号 <b>*</b></span><input name="gift" ${picker('gifts')} value="${esc(r.gift)}" placeholder="搜索赠品编号或名称"></label>
       <label data-field="gift">赠品名称<input name="giftName" readonly value="${esc(r.giftName)}" placeholder="选择赠品后自动带出"></label>
-      <label data-field="material"><span>物料号 <b>*</b></span><input name="material" list="materials" value="${esc(r.material)}" placeholder="填写或选择物料号"></label>
+      <label data-field="material"><span>物料号 <b>*</b></span><input name="material" ${picker('materials')} value="${esc(r.material)}" placeholder="填写或选择物料号"></label>
       ${datalist(
         'materials',
         D.gifts.map((g) => ({ code: g.material, name: g.name })),
       )}`
-          : ''
+          : `<label><span>活动代码 <b>*</b></span><input autofocus name="code" ${picker('activities')} value="${esc(r.code)}" placeholder="搜索活动代码或名称，选择活动" required></label>
+      <label><span>活动名称 <b>*</b></span><input name="name" value="${esc(r.name)}" placeholder="选择活动后自动带出" readonly required></label>`
       }
       <label>${black ? '禁发原因' : '备注'}<textarea name="note" maxlength="400" rows="2" placeholder="${black ? '请填写禁发原因' : '请输入备注'}">${esc(r.note)}</textarea></label>
       ${r.review ? `<div class="notice warn">${esc(r.review)}，请核实禁发原因后再启用。</div>` : ''}
       ${r.sourceBy ? `<small>原添加人 ${esc(r.sourceBy)}</small>` : ''}
       <label class="check"><input type="checkbox" name="enabled" ${r.enabled !== false ? 'checked' : ''}>启用这条规则</label>
-      <small>${black ? '赠品和物料只在所选活动内禁发，活动禁发作用于整个活动。' : '已启用的活动仍需通过黑名单及固定禁发规则。'}</small></form>`,
+      <small>${black ? '启用后对所有活动生效。物料禁发也适用于包含该物料的套组。' : '已启用的活动仍需通过黑名单及固定禁发规则。'}</small></form>`,
       btn('close', '取消') + btn('save', '保存', 'primary'),
     );
     const form = $('#edit'),
@@ -962,13 +1175,6 @@
         .querySelectorAll('[data-field]')
         .forEach((el) => (el.hidden = el.dataset.field !== f.kind.value));
     }
-    function fill() {
-      const ac = candidates.find((a) => C.same(f.code.value, a.code) || C.same(f.code.value, a.name));
-      f.name.value = ac?.name || (C.same(r.code, f.code.value) ? r.name || '' : '');
-      f.name.readOnly = !!ac;
-    }
-    f.code.oninput = fill;
-    if (r.id) fill();
     if (black) {
       refreshFields();
       f.kind.onchange = refreshFields;
@@ -976,6 +1182,14 @@
         const g = D.gifts.find((x) => C.same(f.gift.value, x.code) || C.same(f.gift.value, x.name));
         f.giftName.value = g?.name || '';
       };
+    } else {
+      const candidates = masterActivities();
+      f.code.oninput = () => {
+        const ac = candidates.find((a) => C.same(f.code.value, a.code) || C.same(f.code.value, a.name));
+        f.name.value = ac?.name || (C.same(r.code, f.code.value) ? r.name || '' : '');
+        f.name.readOnly = !!ac;
+      };
+      if (r.id) f.code.oninput();
     }
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -1000,34 +1214,35 @@
     const form = $('#edit'),
       v = Object.fromEntries(new FormData(form)),
       old = db[view].find((r) => r.id === form.dataset.id);
-    const activity = masterActivities().find((a) => C.same(v.code, a.code) || C.same(v.code, a.name));
-    const gift = D.gifts.find((g) => C.same(v.gift, g.code) || C.same(v.gift, g.name));
     const now = D.time(),
       r = {
         ...old,
         id: old?.id || newID(),
-        code: activity?.code || v.code.trim(),
-        name: activity?.name || v.name.trim(),
         enabled: !!v.enabled,
         by: '活动运营',
         created: old?.created || now,
         updated: now,
         note: v.note.trim(),
       };
-    if (black)
+    if (black) {
+      const gift = D.gifts.find((g) => C.same(v.gift, g.code) || C.same(v.gift, g.name));
       Object.assign(r, {
         kind: v.kind,
         gift: v.kind === 'gift' ? gift?.code || v.gift.trim() : '',
         giftName: v.kind === 'gift' ? gift?.name || v.giftName.trim() : '',
         material: v.kind === 'material' ? v.material.trim() : '',
       });
+    } else {
+      const activity = masterActivities().find((a) => C.same(v.code, a.code) || C.same(v.code, a.name));
+      r.code = activity?.code || v.code.trim();
+      r.name = activity?.name || v.name.trim();
+    }
     const error = C.validate(r, db[view]);
     if (error) throw Error(error);
     if (r.review && r.enabled) {
       if (!r.note) throw Error('复核启用前请填写禁发原因。');
       r.review = '';
     }
-    if (old?.sample) r.sample = false;
     await updateDb((next) => {
       const idx = next[view].findIndex((x) => x.id === r.id);
       if (idx < 0) {
@@ -1045,12 +1260,12 @@
     }
     changeRev = db.revision;
     const op = remove ? '删除' : r.enabled ? '停用' : '启用';
-    const desc = black
-      ? C.kinds[r.kind] + (r.gift || r.material ? ' · ' + esc(r.gift || r.material) : '')
-      : '活动白名单';
+    const subject = black
+      ? `${C.kinds[r.kind]} · ${esc(r.material || r.gift)} ${esc(r.giftName)}`
+      : `${esc(r.name)}（${esc(r.code)}）`;
     show(
       `确认${op}${black ? '黑名单' : '白名单'}`,
-      `<p>${esc(r.name)}（${esc(r.code)}）</p><p class="muted">${desc}</p><p class="note ${remove ? 'warn' : ''}">${op}后将重新计算待下发范围，已提交的物流单不受影响。</p>`,
+      `<p>${subject}</p><p class="note ${remove ? 'warn' : ''}">${op}后将重新计算${black ? '所有活动的' : ''}待下发范围，已提交的物流单不受影响。</p>`,
       btn('close', '取消') +
         btn(
           remove ? 'doRemove' : 'doToggle',
@@ -1066,15 +1281,12 @@
       const row = next[view].find((r) => r.id === id);
       if (!row) throw Error('记录已更新，请重新查询。');
       if (remove) next[view] = next[view].filter((r) => r.id !== id);
-      else
-        Object.assign(row, { enabled: !row.enabled, by: '活动运营', updated: D.time(), sample: false });
+      else Object.assign(row, { enabled: !row.enabled, by: '活动运营', updated: D.time() });
     });
     toast(remove ? '记录已删除' : '启用状态已更新');
   }
   const blackFields = [
     ['kind', '禁发类型'],
-    ['code', '活动代码'],
-    ['name', '活动名称'],
     ['gift', '赠品编号'],
     ['giftName', '赠品名称'],
     ['material', '物料号'],
@@ -1097,9 +1309,10 @@
       }));
       const items = groups.map((g) => ({
         ...g.orders[0],
+        batch: [...new Set(g.orders.map((o) => o.batch))].join('、'),
         count: g.orders.length,
         qty: g.qty,
-        available: stockRange(g),
+        available: g.available ?? '—',
         product: productName(g.orders[0]),
         gap: g.orders
           .map((o) => (missingParts(o) ? `${o.id} ${missingParts(o)}` : ''))
@@ -1128,7 +1341,7 @@
               ['id', '物流ID'],
               ...productFields,
               ['qty', '数量'],
-              ['available', '可用库存'],
+              ['available', '本单分配前库存'],
               ['label', '库存状态'],
               ['product', '产品名称'],
               ['gap', '物料缺口'],
@@ -1167,7 +1380,7 @@
     checkFresh();
     if (!orders.length) throw Error('当前查询暂无成功记录。');
     return X.download(
-      '已下发导出',
+      '下发成功导出',
       [
         ['date', '成功日期'],
         ['shipper', '发货商'],
@@ -1194,12 +1407,31 @@
       ],
     );
   }
+  function exportFailed() {
+    checkFresh();
+    if (!orders.length) throw Error('当前查询暂无失败记录。');
+    return X.download(
+      '今日下发失败明细',
+      [
+        ['id', '物流ID'],
+        ['execution', '任务号'],
+        ['failedAt', '失败时间'],
+        ...productFields,
+        ['qty', '失败数量'],
+        ['error', '失败原因'],
+      ],
+      orders,
+    );
+  }
   function importDialog() {
     changeRev = db.revision;
     importPreview = null;
     show(
-      '批量导入黑名单',
-      `<p>选择黑名单导入模板或原「不发货活动清单」文件。</p><div class="file"><label for="file">上传 Excel 文件（.xlsx）</label><input type="file" id="file" accept=".xlsx"><small>读取第一张工作表，文件仅在当前浏览器解析。</small></div><p class="muted">模板必填活动代码、活动名称和禁发类型。类型填写“活动禁发”“赠品禁发”或“物料禁发”，后两项还需填写对应的赠品编号或物料号。</p><p class="muted">旧清单按活动禁发处理。缺少备注及历史地址异常的记录默认停用，待复核后再启用。已有规则和文件内重复项将跳过。</p>`,
+      '批量导入物料号赠品黑名单',
+      `<p>每行填写一条规则，启用后对所有活动生效。</p>
+      <div class="file"><label for="file">上传 Excel 文件（.xlsx）</label><input type="file" id="file" accept=".xlsx"><small>读取第一张工作表，文件仅在当前浏览器解析。</small></div>
+      <p>禁发类型填写“物料禁发”时，填写物料号。填写“赠品禁发”时，填写赠品编号。</p>
+      <p class="muted">状态可填“启用”或“停用”，留空默认启用。缺少禁发原因或涉及历史地址异常的规则会停用并标记为待复核。重复规则将跳过。</p>`,
       btn('template', '下载模板', 'link', 'download') +
         btn('close', '取消') +
         btn('preview', '预览导入', 'primary'),
@@ -1223,15 +1455,10 @@
       trigger.textContent = '预览导入';
     }
     if (!modal.open || !trigger.isConnected || $('#file')?.files[0] !== file) return;
-    const legacy = Object.hasOwn(data[0], '唯都不发货活动');
-    const replace = legacy ? db.black.filter((r) => r.sample).length : 0;
-    const all = C.importRows(
-      data,
-      db.black.filter((r) => !replace || !r.sample),
-    );
+    const all = C.importRows(data, db.black);
     const valid = all.filter((r) => !r.error),
       review = valid.filter((r) => r.rule.review).length;
-    importPreview = { valid, replace };
+    importPreview = { valid };
     const body =
       metrics([
         ['文件记录', all.length],
@@ -1240,24 +1467,21 @@
         ['无效或重复', all.length - valid.length],
       ]) +
       `<p class="muted">${esc(file.name)} · 启用 ${valid.filter((x) => x.rule.enabled).length} 条，停用 ${valid.filter((x) => !x.rule.enabled).length} 条</p>` +
-      (replace
-        ? `<p class="note warn">确认后将替换 ${replace} 条未编辑的脱敏历史样例，保留手工维护的规则。原文件不会修改。</p>`
-        : '') +
       `<h3>逐行预览</h3>` +
       table(
         [
           ['行号', 60],
           ['禁发类型', 90],
-          ['活动名称 / 代码', 215],
-          ['赠品 / 物料', 130],
-          ['备注 / 原添加人', 196],
+          ['物料号', 115],
+          ['赠品名称 / 编号', 150],
+          ['禁发原因 / 原添加人', 196],
           ['导入结果', 164],
         ],
         all.map(({ line, rule: r, error }) => [
           line,
           esc(C.kinds[r.kind] || '—'),
-          codeLine(r.name, r.code),
-          esc(r.gift || r.material || '—'),
+          esc(r.material || '—'),
+          r.gift ? codeLine(r.giftName || '—', r.gift) : '—',
           codeLine(r.note || '—', r.sourceBy),
           error
             ? `<span class="red">跳过 · ${esc(error)}</span>`
@@ -1267,7 +1491,7 @@
         ]),
       );
     show(
-      '黑名单导入预览',
+      '物料号赠品黑名单导入预览',
       body,
       btn('import', '重新选择') +
         btn('close', '取消') +
@@ -1283,10 +1507,9 @@
   }
   async function commitImport() {
     if (!importPreview?.valid.length) return;
-    const { valid, replace } = importPreview,
+    const { valid } = importPreview,
       now = D.time();
     await updateDb((next) => {
-      if (replace) next.black = next.black.filter((r) => !r.sample);
       next.black.unshift(
         ...valid.map((x) => ({ ...x.rule, id: newID(), by: '活动运营', created: now, updated: now })),
       );
@@ -1300,7 +1523,7 @@
   ui.addEventListener('submit', (e) => {
     if (e.target.id === 'search') {
       e.preventDefault();
-      search();
+      search(false);
     }
   });
   ui.addEventListener('change', (e) => {
@@ -1317,9 +1540,11 @@
     }
   });
   const actions = {
+    searchToday: () => search(true),
     clear: () => {
       $('#search').reset();
-      search();
+      if (dispatch && tab === 'ready' && !readyQueried) return;
+      search(false);
     },
     'batch-phone': () => batchInput('phone'),
     'batch-logistics': () => batchInput('logistics'),
@@ -1344,11 +1569,16 @@
     ready: () => changeTab('ready'),
     receipts: (button) => {
       close();
-      const { task, date } = button.dataset;
-      if (task) tabFilters.sent = { date, execution: task };
+      const { task } = button.dataset;
+      if (task) tabFilters.sent = { date: D.day(), execution: task };
       changeTab('sent', !task);
     },
     lastResult: () => resultDialog(completed),
+    failures: () => {
+      if (!C.failureQuery(db, D.day(), { execution: completed.id }).length) return resultDialog(completed);
+      tabFilters.failed = { execution: completed.id };
+      changeTab('failed');
+    },
     selectAll: () => {
       if (selected.size === orders.length) selected.clear();
       else for (const o of orders) selected.add(o.id);
@@ -1369,6 +1599,7 @@
     history,
     result: (b) => resultDialog(db.history[Number(b.dataset.index)]),
     daily,
+    exportFailed,
     export: exportData,
     add: () => editRule(),
     edit: (b, r) => editRule(r),
@@ -1383,7 +1614,7 @@
       search();
     },
     import: importDialog,
-    template: () => X.download('黑名单导入模板', blackFields, []),
+    template: () => X.download('物料号赠品黑名单导入模板', blackFields, []),
     preview: previewImport,
     commitImport,
     demoToday: async () => {
@@ -1399,6 +1630,7 @@
         live.orders.unshift(...sample.orders);
         write(live);
         tabFilters.ready = { date: D.day() };
+        readyQueried = true;
         selected.clear();
         changeTab('ready');
       });
@@ -1419,8 +1651,10 @@
           tab = 'ready';
           selected.clear();
           completed = null;
-          tabFilters.ready = { date: D.day() };
+          readyQueried = false;
+          tabFilters.ready = {};
           tabFilters.sent = { date: D.day() };
+          tabFilters.failed = {};
           mountSearch();
         } else {
           $('#search').reset();
@@ -1463,6 +1697,10 @@
       if (D.day() === dayKey || modal.open) return;
       for (const f of Object.values(tabFilters)) if (f.date === dayKey) f.date = D.day();
       dayKey = D.day();
+      readyQueried = false;
+      completed = null;
+      tabFilters.ready = {};
+      tabFilters.failed = {};
       selected.clear();
       mountSearch();
       render();
