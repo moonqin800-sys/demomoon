@@ -73,9 +73,9 @@ delete legacy.lines[second.id];
 const frozen = JSON.stringify(legacy);
 D.prepareTiers(legacy);
 assert.equal(JSON.stringify(legacy), frozen);
-// Submitted records stay read-only. Keep an older saved draft as a migration fixture.
+// Completed records stay read-only. Keep an older saved draft as a migration fixture.
 assert.equal(D.editable(legacy), false);
-assert.equal(D.editable({ status: '确认中' }), false);
+assert.equal(D.editable({ status: '确认中' }), true);
 assert.equal(D.editable({ status: '已退回' }), true);
 assert.equal(D.editable({ status: '草稿' }), true);
 const oldSnapshot = JSON.parse(frozen);
@@ -398,6 +398,28 @@ console.log('PASS newest tier batch first, isolated detail timestamps and legacy
 }
 console.log('PASS historical demo dates, linked brand confirmations and independent SF status');
 
+// The tier editor has no owner input. SF delivery alone does not create an SF task.
+{
+  const plan = D.sfExample();
+  const gift = { ...D.library().find(g => g.id === 'SP0001'), image: 'test.png' };
+  D.selectGifts(plan, plan.tiers[0], [gift, { ...gift, id: 'sf-code', materialOwner: 'sf' }]);
+  const [carrier, separate] = D.lines(plan);
+  const roles = (p, l) => D.tasks(p).filter(t => t.l.id === l.id).map(t => t.role);
+  carrier.qty = separate.qty = 10;
+  assert.equal(carrier.shipper, '顺丰');
+  assert.deepEqual(D.issueFields(carrier), {});
+  assert.deepEqual(roles(plan, carrier), ['brand']);
+  assert.deepEqual(roles(plan, separate), ['brand', 'sf']);
+  delete carrier.materialOwner;
+  delete separate.materialOwner;
+  store.set(D.key, D.serialize({ seq: 0, plans: [plan] }));
+  const restored = D.load().plans[0];
+  assert.equal(restored.lines[carrier.id].materialOwner, 'brand');
+  assert.equal(restored.lines[separate.id].materialOwner, 'sf');
+  store.delete(D.key);
+}
+console.log('PASS in-flight gift addition, legacy code owners and independent SF routing');
+
 {
   // The browser loads photos.js before the domain. Provide thumbnails for the demo activities.
   const D = Function('localStorage', 'demoPhotos', source + '\nreturn Selection;')(
@@ -417,3 +439,77 @@ console.log('PASS historical demo dates, linked brand confirmations and independ
   assert.deepEqual(codes({month:'2027-01'}), []);
 }
 console.log('PASS activity query and approved workbook scope');
+
+
+// In-flight changes only reopen tasks whose scope actually changed.
+{
+  assert.equal(D.nextMonth('2026-12-31 23:59'), '2027-01');
+  assert.equal(D.nextMonth('2027-01-31 23:59'), '2027-02');
+  const live = D.sfExample();
+  const separate = D.lines(live).find(D.needsSF);
+  const pending = D.lines(live).find((l) => l.gift.supplier === '顺丰');
+  const sent = '2026-12-19 11:10';
+  D.decide(live, separate, true);
+  D.decide(live, separate, true, '', '', '2026-12-18 12:00', 'sf');
+  D.refreshStatus(live);
+  assert.equal(live.status, '确认中');
+  const change = (mutate) => {
+    const copy = D.clone(live);
+    const line = copy.lines[separate.id];
+    mutate(line, copy);
+    D.revise(copy, live, sent);
+    const independent = D.lines(live).find(l => l.id !== pending.id && l.id !== separate.id);
+    assert.deepEqual(copy.lines[independent.id].submissions, independent.submissions);
+    return line;
+  };
+  const amount = change(l => { l.qty = '42'; });
+  assert.equal(amount.checks.brand, undefined);
+  assert.deepEqual(amount.checks.sf, separate.checks.sf);
+  assert.deepEqual(amount.submissions.brand, { ...D.operator, at: sent });
+  assert.deepEqual(amount.submissions.sf, separate.submissions.sf);
+  const material = change(l => { l.material = '000123'; });
+  assert.deepEqual(material.checks.brand, separate.checks.brand);
+  assert.equal(material.checks.sf, undefined);
+  assert.equal(material.submissions.sf.at, sent);
+  assert.deepEqual(material.submissions.brand, separate.submissions.brand);
+  const note = change(l => { l.memo = '内部备注'; });
+  assert.deepEqual(note.checks, separate.checks);
+  assert.deepEqual(note.submissions, separate.submissions);
+  const reverted = change((l, plan) => {
+    l.qty = '25';
+    D.clearChanged(plan, l);
+    l.qty = String(separate.qty);
+  });
+  assert.deepEqual(reverted.checks, separate.checks);
+  assert.deepEqual(change(l => { l.shipper = '测试'; }).checks, {});
+  const home = change(l => { l.materialOwner = 'brand'; });
+  assert.deepEqual(home.checks, {});
+  assert.equal(home.submissions.sf, undefined);
+  const tier = change((l, plan) => { D.uses(plan, l.id)[0].t.note = '部分地区'; });
+  assert.equal(tier.checks.brand, undefined);
+  assert.deepEqual(tier.checks.sf, separate.checks.sf);
+  assert.throws(() => D.discuss(live, pending, '  '), /沟通内容/);
+  D.discuss(live, pending, ' 请核对包装规格 ', sent);
+  assert.equal(D.checkStatus(live, pending, 'brand'), '需再沟通');
+  assert.equal(D.checkStatus(live, pending, 'sf'), '需再沟通');
+  assert.equal(D.reportRows([live], {brandStatus:'需再沟通'}).length, 1);
+  assert(!D.exportable(live));
+  const reenter = D.clone(live);
+  reenter.lines[pending.id].qty = '222';
+  D.revise(reenter, live, sent);
+  assert.equal(D.checkStatus(reenter, reenter.lines[pending.id], 'brand'), '待确认');
+  assert.equal(reenter.lines[pending.id].discussion, undefined);
+  D.decide(live, pending, true);
+  assert.equal(pending.discussion, undefined);
+  const done = D.clone(live);
+  done.tiers = done.tiers.filter(t => t.n === 3);
+  D.revise(done, live);
+  assert.equal(done.status, '确认通过');
+  assert.equal(D.tasks(done).length, 3);
+  const empty = D.clone(live);
+  empty.tiers = [];
+  D.revise(empty, live);
+  assert.equal(empty.status, '草稿');
+  assert.equal(D.tasks(empty).length, 0);
+  console.log('PASS next month, revision scopes, submissions, communication, removing pending and all gifts');
+}
