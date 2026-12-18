@@ -3,7 +3,21 @@ const Selection = (() => {
   const key = 'csm-monthly-selection-v1';
   // 顺丰 can supply a gift or verify its code for another brand. Only the latter needs an extra task.
   const sfAccount = '顺丰';
+  // One demo login supplies the same identity to the header and the submission snapshots.
+  const operator = Object.freeze({ name: '业务运营', department: '数字化部' });
+  function nextMonth(now = time()) {
+    const [year, month] = now.slice(0, 7).split('-').map(Number);
+    return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+  }
   const needsSF = (l) => l.materialOwner === 'sf' && l.gift.supplier !== sfAccount;
+  // During confirmation the business edits shipping details only. Keep an explicit
+  // code owner, otherwise the brand can specify an SF code in its confirmation.
+  function defaultReviewOwner(plan, line) {
+    if (plan.status === '确认中' && !line.materialOwner)
+      line.materialOwner = line.gift.supplier !== sfAccount &&
+        (line.checks.sf || (line.gift.materialOwner === 'sf' && line.material && line.material === line.gift.shipperCode))
+        ? 'sf' : 'brand';
+  }
   const ownerName = (l) =>
     l.materialOwner === 'sf' ? sfAccount : l.materialOwner === 'brand' ? l.gift.supplier : '待选择';
   const statuses = ['草稿', '确认中', '已退回', '确认通过'];
@@ -318,6 +332,7 @@ const Selection = (() => {
                 : 'brand';
             if (l.checks.brand && (data.schema !== 2 || needsSF(l))) l.checks.brand.sig = signature(v, l);
           }
+          if (v === p) defaultReviewOwner(v, l);
         }
         if ((data.schema || 1) < 3 && v.status !== '草稿') refreshStatus(v);
       }
@@ -475,6 +490,7 @@ const Selection = (() => {
     const at = time();
     const refs = gifts.map((g) => {
       const l = makeLine(g, true, at);
+      defaultReviewOwner(p, l);
       l.productBrands = [...(audience.productBrands || [])];
       l.stages = [...(audience.stages || [])];
       p.lines[l.id] = l;
@@ -544,10 +560,11 @@ const Selection = (() => {
     if (!source) return '待选择归属';
     const check = l.checks[source];
     if (check) return check.ok ? '已确认' : '已退回';
+    if (source === 'brand' && l.discussion) return '需再沟通';
     return p.status === '草稿' ? '未提交' : p.status === '已退回' ? '待重提' : '待确认';
   }
   const abnormal = (l) =>
-    issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok) || Object.values(l.checks).some((c) => !c.ok);
+    !!l.discussion || issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok) || Object.values(l.checks).some((c) => !c.ok);
   // The activity table and the filtered workbook share the same query.
   function queryPlans(plans, { month, keyword = '', brand, status }) {
     const term = keyword.trim().toLowerCase();
@@ -702,6 +719,7 @@ const Selection = (() => {
     if (role === 'sf' && !needsSF(l)) throw Error('该物料号随赠品一并确认');
     const by = role === 'sf' ? sfAccount : l.gift.supplier;
     l.updatedAt = at;
+    if (role === 'brand') delete l.discussion;
     l.checks[role] = {
       ok,
       remark,
@@ -728,9 +746,68 @@ const Selection = (() => {
         ? '确认通过'
         : '确认中';
   }
-  function submit(p) {
+  // A discussion is open work, independent of a rejection by the material owner.
+  function discuss(p, l, reason, at = time()) {
+    if (p.status !== '确认中' || p.lines[l.id] !== l || l.checks.brand)
+      throw Error('仅可对本品牌未确认的赠品提交沟通意见');
+    if (!reason?.trim()) throw Error('请填写具体沟通内容');
+    l.discussion = { by: l.gift.supplier, at, remark: reason.trim() };
+    l.updatedAt = at;
+  }
+
+  function submission(p, l, role) {
+    if (l.submissions?.[role]) return l.submissions[role];
+    // Read pre-existing demo records without inventing a real login or using the confirmation time.
+    const event = p.log?.find((e) => /^(重新)?提交确认$|^提交顺丰确认示例$|^载入月度演示方案$/.test(e.action));
+    const name = event?.who || operator.name;
+    return {
+      name, department: name === operator.name ? operator.department : '—',
+      at: validTime(event?.at) ? event.at : lineTimes(p, l)[0],
+    };
+  }
+  function stampSubmission(l, role, at) {
+    (l.submissions ??= {})[role] = { ...operator, at };
+  }
+  function submit(p, at = time()) {
     for (const l of lines(p)) clearChanged(p, l);
-    for (const t of tasks(p)) if (!passed(t)) delete t.l.checks[t.role];
+    for (const t of tasks(p)) {
+      if (passed(t)) continue;
+      delete t.l.checks[t.role];
+      if (t.role === 'brand') delete t.l.discussion;
+      stampSubmission(t.l, t.role, at);
+    }
+    refreshStatus(p);
+  }
+
+  // Compare the final values with the last submitted copy, not the intermediate keystrokes.
+  function revise(p, previous, at = time()) {
+    if (p.status !== '确认中' || previous?.status !== '确认中' || p.id !== previous.id)
+      throw Error('活动状态已变化，请刷新后重试');
+    clean(p);
+    if (!lines(p).length) {
+      p.status = '草稿';
+      return;
+    }
+    for (const l of lines(p)) {
+      const old = previous.lines[l.id];
+      if (old && String(l.qty) === String(old.qty)) l.qty = old.qty;
+      l.checks = clone(old?.checks || {});
+      l.submissions = {};
+      if (old?.discussion) l.discussion = clone(old.discussion);
+      else delete l.discussion;
+      if (!needsSF(l)) delete l.checks.sf;
+      for (const role of needsSF(l) ? ['brand', 'sf'] : ['brand']) {
+        const same = old && (role !== 'sf' || needsSF(old)) &&
+          signature(previous, old, role) === signature(p, l, role);
+        if (same) {
+          l.submissions[role] = submission(previous, old, role);
+        } else {
+          delete l.checks[role];
+          if (role === 'brand') delete l.discussion;
+          stampSubmission(l, role, at);
+        }
+      }
+    }
     refreshStatus(p);
   }
   const locked = (p) => p.status === '确认通过';
@@ -739,7 +816,7 @@ const Selection = (() => {
     const all = tasks(p);
     return all.length > 0 && all.every(passed) && lines(p).every((l) => !issue(l).length);
   }
-  const editable = (p) => ['草稿', '已退回'].includes(p.status);
+  const editable = (p) => ['草稿', '已退回', '确认中'].includes(p.status);
   function issueFields(l) {
     const errors = {};
     if (!l.alias.trim()) errors.alias = '展示名称';
@@ -754,13 +831,13 @@ const Selection = (() => {
     return errors;
   }
   const issue = (l) => Object.values(issueFields(l));
-  function problems(p) {
+  function problems(p, previous) {
     const list = [];
     const live = library();
     if (!lines(p).length) list.push({ msg: '请至少在一个坎级添加赠品' });
     for (const l of lines(p)) {
       const missing = issue(l);
-      if (!live.some((g) => g.id === l.gift.id && g.status === '已上架'))
+      if (!previous?.lines[l.id] && !live.some((g) => g.id === l.gift.id && g.status === '已上架'))
         missing.push('已下架或已从赠品库移除，请从坎级移除');
       if (missing.length)
         list.push({
@@ -797,7 +874,7 @@ const Selection = (() => {
     const updated = validTime(l.updatedAt) ? l.updatedAt : [created, ...events].sort().at(-1);
     return [created, updated];
   }
-  function log(p, action, who = '业务运营') {
+  function log(p, action, who = operator.name) {
     p.log.unshift({ at: time(), who, action, version: p.version });
   }
   function copyMonth(a, m, source) {
@@ -899,6 +976,11 @@ const Selection = (() => {
   return {
     key,
     sfAccount,
+    operator,
+    nextMonth,
+    discuss,
+    submission,
+    revise,
     needsSF,
     ownerName,
     clearChanged,
