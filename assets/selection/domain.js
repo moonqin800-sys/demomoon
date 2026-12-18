@@ -45,6 +45,15 @@ const Selection = (() => {
     const s = localStorage.getItem(k);
     return s ? JSON.parse(s) : fallback;
   };
+  function brandProfiles() {
+    try {
+      const profiles = read('csm-gift-brands-v2');
+      return Array.isArray(profiles) ? profiles.filter((b) => b?.name && b.status !== '无效') : [];
+    } catch {
+      return [];
+    }
+  }
+  for (const b of brandProfiles()) if (!vendors.includes(b.name)) vendors.push(b.name);
   const days = (m) => [m + '-01', m + '-' + new Date(...m.split('-').map(Number), 0).getDate()];
   const period = (a, m) => {
     const [start, end] = days(m);
@@ -201,8 +210,23 @@ const Selection = (() => {
         `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#eff6fc"/><text x="120" y="125" text-anchor="middle" font-size="22" fill="#26528c">${name}</text></svg>`,
       ),
   }));
+  // Example of a batch import saved off-shelf until the brand supplies a photo.
+  const missingPhotoGift = {
+    id: 'demo-lunch-box',
+    name: '儿童分格餐盒',
+    model: 'GB-BOX-2601',
+    productType: '餐具',
+    supplier: '好孩子',
+    shipper: '好孩子',
+    shipperCode: '00812601',
+    status: '已下架',
+    updated: '2026-12-17 10:00',
+    rsp: 89,
+    cost: 36,
+    available: 500,
+  };
   // Older saves include the entire catalog. Upgrade only untouched demo records.
-  const samples = new Map([...legacy, ...catalog].map((g) => [g.id, g]));
+  const samples = new Map([...legacy, ...catalog, missingPhotoGift].map((g) => [g.id, g]));
   function sampleSupply(g) {
     const sample = samples.get(g.id);
     if (!sample || sample === g || !['name', 'supplier', 'model', 'updated'].every((k) => sample[k] === g[k]))
@@ -215,20 +239,28 @@ const Selection = (() => {
   }
   // Older gifts and frozen activity versions may only carry the original classification.
   const productType = (g) => g.productType || g.subtype?.replace(/^[^_]+_/, '') || g.category || '';
-  const productTypes = unique(catalog.map(productType));
+  const productTypes = unique([...catalog, ...legacy].map(productType).filter(Boolean))
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
   // The upload form and both activity pickers use one record per gift ID.
   function library() {
     const saved = read('brand-gifts-v1', legacy);
     const ids = new Set(saved.map((g) => g.id));
-    return [...saved, ...catalog.filter((g) => !ids.has(g.id))].map((g) => ({
+    const gifts = [...saved, ...catalog.filter((g) => !ids.has(g.id))];
+    // Include the new example on page one of older libraries without replacing edits.
+    if (!ids.has(missingPhotoGift.id)) gifts.splice(1, 0, missingPhotoGift);
+    return gifts.map((g) => ({
       ...g,
       ...sampleSupply(g),
+      created: g.created || samples.get(g.id)?.updated || '',
       productType: productType(g),
       direct: g.direct || (g.shipper && g.shipperCode ? '是' : '否'),
       supplier: normalizeVendor(g.supplier),
       shipper: normalizeVendor(g.shipper),
     }));
   }
+  // Existing activities can reference earlier BG/SP codes. New gifts only have a storage key.
+  const legacyGiftCode = (g) => /^(BG|SP)/.test(g.id) ? g.id : '';
+  const giftRef = (g) => legacyGiftCode(g) || g.shipperCode || '—';
   const image = (g) => g.image || (g.photo && typeof demoPhotos !== 'undefined' ? demoPhotos[g.photo] : '');
   const images = (g) => [image(g), ...(g.extraImages || [])].filter(Boolean).slice(0, 3);
   const snapshot = (g) => {
@@ -385,7 +417,9 @@ const Selection = (() => {
       alias: g.name,
       shipper,
       material,
-      materialOwner: g.supplier === sfAccount || (material && g.supplier === shipper) ? 'brand' : '',
+      materialOwner: g.supplier === sfAccount ? 'brand'
+        : material && ['sf', 'brand'].includes(g.materialOwner) ? g.materialOwner
+        : material && g.supplier === shipper ? 'brand' : '',
       cost: g.cost ?? '',
       rsp: g.rsp ?? '',
       available: g.available ?? '',
@@ -399,7 +433,6 @@ const Selection = (() => {
       copied: !useReference,
       ...(!useReference && { cost: '', rsp: '', available: '' }),
       qty: '',
-      po: '',
       memo: '',
       checks: {},
     };
@@ -411,10 +444,14 @@ const Selection = (() => {
     const oldCopy = p.log.some((entry) => entry.action === '复制上月选品');
     const delivery = ['shipper', 'material', 'materialOwner'];
     for (const l of lines(p)) {
-      if (l.copied ?? oldCopy) continue;
       const g = live.get(l.gift.id);
-      if (g?.status !== '已上架' || g.supplier !== l.gift.supplier || Object.keys(l.checks).length || l.previousRows) continue;
+      if (g?.status !== '已上架' || g.supplier !== l.gift.supplier || Object.keys(l.checks).length) continue;
       const defaults = brandDefaults(g);
+      // Required prices can no longer be entered on old copied or cleared drafts.
+      for (const key of ['cost', 'rsp']) {
+        if (!validNumber(key, l[key]) && validNumber(key, defaults[key])) l[key] = defaults[key];
+      }
+      if ((l.copied ?? oldCopy) || l.previousRows) continue;
       // Never combine an activity-specific shipping code with another shipper's defaults.
       const keepDelivery = delivery.some(
         (k) => l.cleared?.[k] || (present(l[k]) && l[k] !== defaults[k]),
@@ -425,23 +462,19 @@ const Selection = (() => {
       }
     }
   }
-  function selectGifts(p, tier, gifts, replaceIndex) {
+  function selectGifts(p, tier, gifts, audience = {}) {
     if (!editable(p) || !p.tiers?.includes(tier)) throw Error('请先打开可编辑的坎级');
     if (!gifts.length) throw Error('请先选择赠品');
-    if (replaceIndex !== undefined && (gifts.length !== 1 || !tier.refs[replaceIndex]))
-      throw Error('请为当前赠品选择一款替换品');
     const ids = [...tier.refs.map((id) => p.lines[id].gift.id), ...gifts.map((g) => g.id)];
     if (unique(ids).length !== ids.length) throw Error('同一坎级不能重复选择同款赠品');
     const refs = gifts.map((g) => {
       const l = makeLine(g);
+      l.productBrands = [...(audience.productBrands || [])];
+      l.stages = [...(audience.stages || [])];
       p.lines[l.id] = l;
       return l.id;
     });
-    if (replaceIndex === undefined) tier.refs.push(...refs);
-    else {
-      tier.refs.splice(replaceIndex, 1, refs[0]);
-      clean(p);
-    }
+    tier.refs.push(...refs);
   }
   const places = (p) => tiers(p).flatMap((t) => t.refs.map((id, i) => ({ t, id, i, l: p.lines[id] })));
   const uses = (p, id) => places(p).filter((x) => x.id === id);
@@ -458,6 +491,10 @@ const Selection = (() => {
   const amount = (l) =>
     validNumber('qty', l.qty) && validNumber('cost', l.cost)
       ? (Math.round(Number(l.cost) * 100) * Number(l.qty)) / 100
+      : null;
+  const supplyBalance = (l) =>
+    validNumber('qty', l.qty) && validNumber('available', l.available)
+      ? Number(l.available) - Number(l.qty)
       : null;
   const gap = (l) =>
     !present(l.available)
@@ -506,7 +543,7 @@ const Selection = (() => {
       if ((f.brand && plan.brand !== f.brand) || (f.status && plan.status !== f.status) ||
         !matches(f.activity, plan.name, plan.code)) return [];
       return lines(plan).filter((l) =>
-        (!f.supplier || l.gift.supplier === f.supplier) && matches(f.gift, l.alias, l.gift.name, l.gift.id) &&
+        (!f.supplier || l.gift.supplier === f.supplier) && matches(f.gift, l.alias, l.gift.name, legacyGiftCode(l.gift), l.gift.shipperCode, l.material) &&
         (!f.tier || uses(plan, l.id).some(({t}) => t.n === +f.tier)) && (!f.only || abnormal(l)) &&
         (!f.brandStatus || checkStatus(plan, l, 'brand') === f.brandStatus) &&
         (!f.materialStatus || checkStatus(plan, l, 'sf') === f.materialStatus)
@@ -556,9 +593,47 @@ const Selection = (() => {
       l.available,
       l.rsp,
       usage,
+      ...(l.productBrands?.length || l.stages?.length ? [l.productBrands, l.stages] : []),
     ]);
   }
-  // Apply a pending brand's edits to the activity line only. Neither the library nor sibling tiers change.
+  const giftIdentity = (r) =>
+    JSON.stringify(
+      [r.name, r.model].map((v) =>
+        String(v ?? '')
+          .normalize('NFKC')
+          .trim()
+          .toLowerCase(),
+      ),
+    );
+  // Stage only the fields changed by the brand. Other activity snapshots remain intact.
+  function confirmedLibrary(gifts, base, before, after) {
+    const { id, supplier } = before.gift;
+    const matches = gifts.filter((g) => g.id === id);
+    const gift = matches[0];
+    if (!base || matches.length !== 1 || gift.supplier !== supplier ||
+        after.gift.id !== id || after.gift.supplier !== supplier || before.id !== after.id)
+      throw Error('未找到对应品牌的唯一赠品，请核对赠品库后重试。');
+    if (JSON.stringify(gift) !== JSON.stringify(base))
+      throw Error('该赠品已在其他页面更新，请关闭弹框并重新核对。');
+    const next = { ...gift, updated: time() };
+    for (const key of ['name', 'model', 'supplierCode']) {
+      if (before.gift[key] !== after.gift[key]) next[key] = after.gift[key];
+    }
+    for (const key of ['rsp', 'available', 'shipper', 'material', 'materialOwner']) {
+      if (before[key] !== after[key]) next[key === 'material' ? 'shipperCode' : key] = after[key];
+    }
+    if (JSON.stringify(images(before.gift)) !== JSON.stringify(images(after.gift))) {
+      const [first, ...extraImages] = images(after.gift);
+      if (!first) throw Error('请保留至少一张产品图片。');
+      next.image = image({ photo: next.photo }) === first ? undefined : first;
+      next.extraImages = extraImages;
+    }
+    if (giftIdentity(gift) !== giftIdentity(next) &&
+        gifts.some((g) => g !== gift && g.supplier === supplier && giftIdentity(g) === giftIdentity(next)))
+      throw Error('本品牌已有相同名称和型号的赠品，请核对后再确认。');
+    return gifts.map((g) => g === gift ? next : g);
+  }
+  // First validate the edited line in the working copy of the activity.
   function editConfirmation(p, l, form, pictures) {
     if (p.status !== '确认中' || p.lines[l.id] !== l || l.checks.brand) throw Error('仅可修改待确认的赠品');
     const patch = {},
@@ -591,6 +666,8 @@ const Selection = (() => {
     if (!Array.isArray(gift.extraImages) || gift.extraImages.length > 2 || !image(gift))
       throw Error('请保留 1 至 3 张产品图片');
     if (JSON.stringify(images(gift)) !== JSON.stringify(images(l.gift))) changed.push('产品图片');
+    if (Object.hasOwn(patch, 'material')) gift.shipperCode = patch.material;
+    if (Object.hasOwn(patch, 'shipper')) gift.shipper = patch.shipper;
     const updated = { ...l, ...patch, gift };
     if (gift.supplier === sfAccount && updated.materialOwner !== 'brand')
       throw Error('顺丰自有赠品由顺丰一并确认');
@@ -652,7 +729,6 @@ const Selection = (() => {
     if (!validNumber('rsp', l.rsp)) errors.rsp = '零售价';
     if (!validNumber('qty', l.qty)) errors.qty = '预估量';
     if (present(l.available) && !validNumber('available', l.available)) errors.available = '可用量';
-    if (present(l.po) && !validNumber('po', l.po)) errors.po = '剩余 PO';
     return errors;
   }
   const issue = (l) => Object.values(issueFields(l));
@@ -663,7 +739,7 @@ const Selection = (() => {
     for (const l of lines(p)) {
       const missing = issue(l);
       if (!live.some((g) => g.id === l.gift.id && g.status === '已上架'))
-        missing.push('已下架或已移除，请替换');
+        missing.push('已下架或已从赠品库移除，请从坎级移除');
       if (missing.length)
         list.push({
           id: l.id,
@@ -677,15 +753,6 @@ const Selection = (() => {
   function log(p, action, who = '业务运营') {
     p.log.unshift({ at: time(), who, action, version: p.version });
   }
-  function revise(p) {
-    const { history, ...v } = p;
-    p.history.push(clone(v));
-    p.version++;
-    p.status = '草稿';
-    prepareTiers(p);
-    for (const line of lines(p)) line.checks = {};
-    log(p, '基于已确认的版本创建修订版');
-  }
   function copyMonth(a, m, source) {
     const p = plan(a, m);
     p.tiers = tiers(source).map((t) => {
@@ -698,6 +765,8 @@ const Selection = (() => {
         const l = makeLine(orig.gift, false);
         Object.assign(l, {
           alias: orig.alias,
+          productBrands: [...(orig.productBrands || [])],
+          stages: [...(orig.stages || [])],
           shipper: orig.shipper,
           material: orig.material,
           materialOwner: orig.materialOwner,
@@ -764,7 +833,6 @@ const Selection = (() => {
             if (!i && photo === 3) l.available = 500;
             // An intentionally cleared quantity demonstrates the supply warning.
             if (!i && photo === 17) Object.assign(l, { available: '', cleared: { available: true } });
-            if (!i && photo === 14) l.po = 200;
             if (photo === 4 || photo === 23) l.material = '00179854';
             p.lines[l.id] = l;
             return l.id;
@@ -801,6 +869,8 @@ const Selection = (() => {
     products,
     activities,
     library,
+    legacyGiftCode,
+    giftRef,
     productType,
     productTypes,
     image,
@@ -819,8 +889,10 @@ const Selection = (() => {
     amount,
     validNumber,
     gap,
+    supplyBalance,
     stats,
     vendors,
+    brandProfiles,
     brandProgress,
     checkStatus,
     abnormal,
@@ -828,6 +900,8 @@ const Selection = (() => {
     progressSummary,
     exportable,
     tasks,
+    giftIdentity,
+    confirmedLibrary,
     editConfirmation,
     decide,
     refreshStatus,
@@ -838,7 +912,6 @@ const Selection = (() => {
     issueFields,
     problems,
     log,
-    revise,
     copyMonth,
     seed,
     sfExample,
