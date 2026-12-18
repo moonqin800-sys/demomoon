@@ -286,7 +286,7 @@ const Selection = (() => {
   function serialize(state) {
     const assets = {},
       lookup = new Map();
-    return JSON.stringify({ schema: 5, seq: state.seq, plans: state.plans, assets }, (k, v) => {
+    return JSON.stringify({ schema: 6, seq: state.seq, plans: state.plans, assets }, (k, v) => {
       if (typeof v !== 'string' || !v.startsWith('data:image/')) return v;
       if (k !== 'image' && !/^\d+$/.test(k)) return v;
       if (!lookup.has(v)) {
@@ -333,6 +333,10 @@ const Selection = (() => {
             if (l.checks.brand && (data.schema !== 2 || needsSF(l))) l.checks.brand.sig = signature(v, l);
           }
           if (v === p) defaultReviewOwner(v, l);
+          // Preserve valid older approvals without accepting a previously stale signature.
+          if ((data.schema || 1) < 6 && l.checks.brand?.ok &&
+              l.checks.brand.sig === signature(v, l, 'brand', true))
+            l.checks.brand.sig = signature(v, l);
         }
         if ((data.schema || 1) < 3 && v.status !== '草稿') refreshStatus(v);
       }
@@ -607,7 +611,7 @@ const Selection = (() => {
     }
     return {brands, brandsDone, material, materialDone};
   }
-  function signature(p, l, role = 'brand') {
+  function signature(p, l, role = 'brand', legacy = false) {
     if (role === 'sf')
       return JSON.stringify([
         l.gift.id,
@@ -626,12 +630,13 @@ const Selection = (() => {
       l.gift.supplierCode,
       l.alias,
       l.shipper,
-      needsSF(l) ? null : l.material,
-      l.qty,
+      legacy && needsSF(l) ? null : l.material,
+      legacy ? l.qty : String(l.qty),
       l.available,
       l.rsp,
       usage,
       ...(l.productBrands?.length || l.stages?.length ? [l.productBrands, l.stages] : []),
+      ...(legacy ? [] : [l.memo || '', l.materialOwner, l.cost]),
     ]);
   }
   const giftIdentity = (r) =>
@@ -779,10 +784,29 @@ const Selection = (() => {
     refreshStatus(p);
   }
 
-  // Compare the final values with the last submitted copy, not the intermediate keystrokes.
+  // Preview and submission use the same per-line, per-role comparison.
+  function reviewChanged(p, previous, l, role = 'brand') {
+    const old = previous.lines[l.id];
+    return !old || (role === 'sf' && !needsSF(old)) ||
+      signature(previous, old, role) !== signature(p, l, role);
+  }
+  function hasSelectionChanges(p, previous) {
+    return JSON.stringify(tiers(p)) !== JSON.stringify(tiers(previous)) ||
+      lines(p).some(l => reviewChanged(p, previous, l));
+  }
+  // Only name the edited fields. The brand reads their values from this selection.
+  function revisedFields(p, previous, l, old) {
+    const fields = ['alias', 'productBrands', 'stages', 'shipper', 'material', 'qty', 'memo']
+      .filter(key => String(l[key] ?? '') !== String(old[key] ?? ''));
+    const usage = plan => uses(plan, l.id).map(({t}) => [t.n, t.note]);
+    if (JSON.stringify(usage(p)) !== JSON.stringify(usage(previous))) fields.push('tier');
+    return unique([...(old.checks.brand?.ok ? [] : old.revisedFields || []), ...fields]);
+  }
   function revise(p, previous, at = time()) {
-    if (p.status !== '确认中' || previous?.status !== '确认中' || p.id !== previous.id)
+    if (!['确认中', '确认通过'].includes(p.status) || previous?.status !== p.status || p.id !== previous.id)
       throw Error('活动状态已变化，请刷新后重试');
+    if (locked(previous) && JSON.stringify(tiers(p)) !== JSON.stringify(tiers(previous)))
+      throw Error('确认通过的活动仅可修改已有赠品明细');
     clean(p);
     if (!lines(p).length) {
       p.status = '草稿';
@@ -797,16 +821,17 @@ const Selection = (() => {
       else delete l.discussion;
       if (!needsSF(l)) delete l.checks.sf;
       for (const role of needsSF(l) ? ['brand', 'sf'] : ['brand']) {
-        const same = old && (role !== 'sf' || needsSF(old)) &&
-          signature(previous, old, role) === signature(p, l, role);
-        if (same) {
-          l.submissions[role] = submission(previous, old, role);
-        } else {
+        if (reviewChanged(p, previous, l, role)) {
           delete l.checks[role];
-          if (role === 'brand') delete l.discussion;
+          if (role === 'brand') {
+            delete l.discussion;
+            if (old?.checks.brand?.ok || old?.revisedFields)
+              l.revisedFields = revisedFields(p, previous, l, old);
+          }
           stampSubmission(l, role, at);
-        }
+        } else if (old.submissions?.[role]) l.submissions[role] = clone(old.submissions[role]);
       }
+      if (!Object.keys(l.submissions).length) delete l.submissions;
     }
     refreshStatus(p);
   }
@@ -980,6 +1005,8 @@ const Selection = (() => {
     nextMonth,
     discuss,
     submission,
+    reviewChanged,
+    hasSelectionChanges,
     revise,
     needsSF,
     ownerName,
