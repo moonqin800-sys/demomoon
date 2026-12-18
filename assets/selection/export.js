@@ -29,7 +29,7 @@ const SelectionExport = (() => {
       for (let i = 0; i < groups.length; i += 3) {
         const part = groups.slice(i, i + 3);
         pages.push(
-          `<article class="sheet" style="--accent:${accent};--tint:${tint}"><div class="sheet-inner"><div class="album-top"><h2>${esc(p.name)}</h2><div>${p.start.replaceAll('-', '.')} – ${p.end.replaceAll('-', '.')}</div></div><div class="album-info">${[p.brand, p.channel].filter(Boolean).map(esc).join('　｜　')}</div><div class="album-table">${part.map(({ t, ls }) => `<div class="album-tier"><div class="level">${t.n} 听礼${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>${ls.map((l) => `<div class="album-item"><img src="${esc(D.image(l.gift))}" alt="${esc(l.alias)}"><strong>${esc(l.alias || l.gift.name)}</strong><span>RSP ${D.present(l.rsp) ? '¥' + esc(l.rsp) : '待填写'}</span></div>`).join('')}</div>`).join('')}</div><div class="album-bottom"><div>按对应听数赠送指定实物赠品</div><b>确认通过 · V${p.version}　${String(pages.length + 1).padStart(2, '0')}</b></div></div></article>`,
+          `<article class="sheet" style="--accent:${accent};--tint:${tint}"><div class="sheet-inner"><div class="album-top"><h2>${esc(p.name)}</h2><div>${p.start.replaceAll('-', '.')} – ${p.end.replaceAll('-', '.')}</div></div><div class="album-info">${[p.brand, p.channel].filter(Boolean).map(esc).join('　｜　')}</div><div class="album-table">${part.map(({ t, ls }) => `<div class="album-tier"><div class="level">${t.n} 听礼${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>${ls.map((l) => `<div class="album-item"><img src="${esc(D.image(l.gift))}" alt="${esc(l.alias)}"><strong>${esc(l.alias || l.gift.name)}</strong><span>RSP ${D.present(l.rsp) ? '¥' + esc(l.rsp) : '待填写'}</span></div>`).join('')}</div>`).join('')}</div><div class="album-bottom"><div>按对应听数赠送指定实物赠品</div><b>确认通过　${String(pages.length + 1).padStart(2, '0')}</b></div></div></article>`,
         );
       }
     }
@@ -70,7 +70,7 @@ const SelectionExport = (() => {
         ls = D.lines(p);
       if (!groups.has(name)) groups.set(name, []);
       const bucket = groups.get(name);
-      const label = `${p.name} · V${p.version}`;
+      const label = p.name;
       for (const supplier of D.unique(ls.map((l) => l.gift.supplier))) {
         const subset = ls.filter((l) => l.gift.supplier === supplier);
         const start = 4 + bucket.length,
@@ -83,10 +83,9 @@ const SelectionExport = (() => {
           p.code,
           p.status,
           supplier,
-          subset.length,
           formula(`SUM(${sheet}K${start}:K${stop})`, sum.qty),
           formula(`SUM(${sheet}L${start}:L${stop})`, sum.amount),
-          sum.missing ? `${sum.missing} 笔金额未齐` : '',
+          sum.missing ? '部分明细金额未齐' : '',
         ]);
         for (const l of subset) {
           const row = bucket.length + 4,
@@ -94,7 +93,7 @@ const SelectionExport = (() => {
           bucket.push([
             label,
             all.map(({ t }) => t.n + ' 听礼').join('\n'),
-            l.gift.id,
+            D.legacyGiftCode(l.gift),
             l.material,
             supplier,
             l.shipper,
@@ -105,7 +104,6 @@ const SelectionExport = (() => {
             numeric(l.qty),
             formula(`IF(COUNT(I${row},K${row})=2,ROUND(I${row}*K${row},2),"")`, D.amount(l)),
             numeric(l.rsp),
-            numeric(l.po),
             D.productType(l.gift),
             l.gift.model,
             l.gift.supplierCode || '',
@@ -126,13 +124,15 @@ const SelectionExport = (() => {
           t.n,
           t.note,
           l.alias,
-          l.gift.id,
+          D.legacyGiftCode(l.gift),
           l.shipper,
           l.material,
           l.id,
           p.start,
           p.end,
           D.ownerName(l),
+          (l.productBrands || []).join('、'),
+          (l.stages || []).join('、'),
         ]);
       }
     }
@@ -141,28 +141,27 @@ const SelectionExport = (() => {
         name: '月度汇总',
         cols: [
           '产品线',
-          '活动 / 版本',
+          '活动名称',
           '活动代码',
           '状态',
           '供应商',
-          '备货笔数',
           '预估数量',
           '预估金额',
           '提示',
         ],
-        widths: [15, 32, 28, 14, 18, 14, 16, 21, 22],
+        widths: [15, 32, 28, 14, 18, 16, 21, 22],
         rows: summary,
-        totals: [5, 6, 7],
-        prices: [7],
+        totals: [5, 6],
+        prices: [6],
       },
     ];
     for (const [name, rows] of groups)
       sheets.push({
         name,
         cols: [
-          '活动 / 版本',
+          '活动名称',
           '对应坎级',
-          '统一赠品编码',
+          '历史赠品编码',
           '发货物料号',
           '供应商',
           '发货商',
@@ -173,7 +172,6 @@ const SelectionExport = (() => {
           '预估数量',
           '预估金额',
           '零售价 RSP',
-          '剩余 PO',
           '产品类型',
           '型号',
           '供应商物料号',
@@ -183,7 +181,7 @@ const SelectionExport = (() => {
           '备货记录 ID',
           '物料号归属',
         ],
-        widths: [30, 35, 20, 21, 16, 16, 32, 17, 17, 14, 14, 19, 17, 14, 20, 20, 22, 34, 30, 28, 30, 18],
+        widths: [30, 35, 20, 21, 16, 16, 32, 17, 17, 14, 14, 19, 17, 20, 20, 22, 34, 30, 28, 30, 18],
         rows,
         totals: [10, 11],
         prices: [8, 11, 12],
@@ -192,22 +190,24 @@ const SelectionExport = (() => {
     sheets.push({
       name: '活动配置明细',
       cols: [
-        '活动 / 版本',
+        '活动名称',
         '活动代码',
         '品牌',
         '渠道',
         '坎级（听）',
         '例外条件',
         '展示名称',
-        '赠品编码',
+        '历史赠品编码',
         '发货商',
         '发货物料号',
         '备货记录 ID',
         '开始时间',
         '结束时间',
         '物料号归属',
+        '美素产品品牌',
+        '阶段',
       ],
-      widths: [30, 28, 20, 16, 15, 20, 35, 18, 16, 21, 31, 17, 17, 18],
+      widths: [30, 28, 20, 16, 15, 20, 35, 18, 16, 21, 31, 17, 17, 18, 30, 28],
       rows: config,
       totals: [],
       prices: [],
@@ -239,14 +239,16 @@ const SelectionExport = (() => {
     );
     return canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
   }
-  async function download(plans) {
+  async function download(plans, byMonth = false) {
     requireApproval(plans);
-    const sheets = metadata(plans),
-      zip = new JSZip(),
+    const label = plans[0].month + ' 赠品备货 · 确认通过';
+    const blob = await workbook(metadata(plans), label);
+    saveFile(blob, `${plans[0].month}_${byMonth || plans.length > 1 ? '月度' : plans[0].name}_赠品备货汇总_确认通过.xlsx`);
+  }
+  async function workbook(sheets, label) {
+    const zip = new JSZip(),
       xml = (path, s) => zip.file(path, decl + s),
       images = new Map();
-    const version = '确认通过',
-      label = plans[0].month + ' 赠品备货 · ' + version;
     const overrides = [
       ['workbook.xml', 'spreadsheetml.sheet.main'],
       ['styles.xml', 'spreadsheetml.styles'],
@@ -277,9 +279,9 @@ const SelectionExport = (() => {
         row(
           2,
           [
-            index === 0
-              ? '每笔备货只统计一次。未填单价或数量的明细不计入金额，剩余 PO 仅记录。'
-              : '数量单位为件，金额单位为人民币元。按活动和坎级列出赠品，数量与金额以各产品品牌工作表为准。',
+            s.note || (index === 0
+              ? '按选品明细汇总预估数量和金额。未填单价或数量的明细不计入金额。'
+              : '数量单位为件，金额单位为人民币元。按活动和坎级列出赠品，数量与金额以各产品品牌工作表为准。'),
           ],
           25,
           () => 5,
@@ -346,18 +348,66 @@ const SelectionExport = (() => {
       '[Content_Types].xml',
       `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="jpg" ContentType="image/jpeg"/>${overrides.map(([name, type]) => `<Override PartName="/xl/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`).join('')}</Types>`,
     );
-    const url = URL.createObjectURL(
-      await zip.generateAsync({
-        type: 'blob',
-        compression: 'DEFLATE',
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      }),
-    );
+    return zip.generateAsync({
+      type: 'blob',
+      compression: 'DEFLATE',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+  }
+  function saveFile(blob, filename) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${plans[0].month}_${plans.length === 1 ? plans[0].name + '_V' + plans[0].version : '月度'}_赠品备货汇总_${version}.xlsx`;
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  return { album, download };
+  async function giftArchive(gifts, columns) {
+    const zip = new JSZip(), folder = zip.folder('产品图片'), rows = [], names = new Set();
+    const keys = ['shipperCode', ...Object.keys(columns).filter((k) => k !== 'shipperCode')];
+    const clean = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 38);
+    let total = 0;
+    for (const g of gifts) {
+      const files = [];
+      for (const [i, src] of D.images(g).entries()) {
+        const stem = `${clean(g.shipperCode || '无物料号')}_${i + 1}_${clean(g.name)}`;
+        let name = stem, suffix = 1;
+        while (names.has(name.toLowerCase())) name = stem + '_' + ++suffix;
+        names.add(name.toLowerCase());
+        const type = /^data:image\/(jpeg|png|webp);base64,/i.exec(src)?.[1].toLowerCase();
+        const filename = name + '.' + (type && type !== 'jpeg' ? type : 'jpg');
+        if (type) folder.file(filename, src.split(',')[1], {base64: true});
+        else {
+          const im = new Image();
+          im.src = src;
+          await im.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = im.naturalWidth;
+          canvas.height = im.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(im, 0, 0);
+          folder.file(filename, canvas.toDataURL('image/jpeg', 0.93).split(',')[1], {base64: true});
+        }
+        files.push(filename);
+        total++;
+      }
+      rows.push([
+        ...keys.map((k) => ['available', 'rsp', 'cost'].includes(k) ? numeric(g[k]) : String(g[k] ?? '')),
+        files.length, files.length ? '有图' : '缺图', ...[0, 1, 2].map((i) => files[i] || ''),
+        g.status, g.created || '', g.updated || '',
+      ]);
+    }
+    const sheet = {
+      name: '赠品明细',
+      note: `共 ${gifts.length} 款赠品，${total} 张产品图，${gifts.filter((g) => !D.images(g).length).length} 款缺图。图片文件见「产品图片」目录。`,
+      cols: [...keys.map((k) => columns[k]), '产品图片数量', '图片状态', '产品图片 1', '产品图片 2', '产品图片 3', '状态', '创建时间', '更新时间'],
+      widths: [21,18,30,20,16,18,22,17,18,15,22,16,20,20,16,16,17,15,42,42,42,14,23,23],
+      rows, totals: [], prices: [keys.indexOf('rsp'), keys.indexOf('cost')],
+    };
+    zip.file('品牌方赠品.xlsx', await workbook([sheet], '品牌方赠品管理'));
+    saveFile(await zip.generateAsync({type: 'blob'}), '品牌方赠品及图片.zip');
+  }
+  return { album, download, saveFile, giftArchive };
 })();

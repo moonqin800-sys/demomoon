@@ -28,7 +28,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   D.issueFields({ ...first, qty: '10', available: '-1', po: '0.1' }),
-  { available: '可用量', po: '剩余 PO' },
+  { available: '可用量' },
 );
 Object.assign(first, { qty: 100, cost: 20 });
 Object.assign(second, { qty: 200, cost: 20 });
@@ -73,7 +73,17 @@ delete legacy.lines[second.id];
 const frozen = JSON.stringify(legacy);
 D.prepareTiers(legacy);
 assert.equal(JSON.stringify(legacy), frozen);
-D.revise(legacy);
+// Submitted records stay read-only. Keep an older saved draft as a migration fixture.
+assert.equal(D.editable(legacy), false);
+assert.equal(D.editable({ status: '确认中' }), false);
+assert.equal(D.editable({ status: '已退回' }), true);
+assert.equal(D.editable({ status: '草稿' }), true);
+const oldSnapshot = JSON.parse(frozen);
+delete oldSnapshot.history;
+legacy.history = [oldSnapshot];
+legacy.status = '草稿';
+legacy.version = 2;
+D.prepareTiers(legacy);
 assert.equal(legacy.history[0].lines[first.id].qty, 100);
 assert.equal(D.lines(legacy).length, 2);
 assert(D.lines(legacy).every((l) => l.qty === '' && l.previousRows[0].qty === 100));
@@ -81,6 +91,7 @@ assert.equal(D.problems(legacy).length, 2);
 store.set(D.key, D.serialize({ seq: 1, plans: [legacy, p] }));
 const [restored, approved] = D.load().plans;
 assert.deepEqual(restored.tiers, legacy.tiers);
+assert.deepEqual(restored.history, legacy.history);
 assert(D.exportable(approved));
 const example = D.sfExample();
 assert.deepEqual(D.tiers(example).map((t) => t.n), [3, 6]);
@@ -88,7 +99,7 @@ const roles = D.tasks(example);
 assert.equal(roles.length, 4);
 assert.equal(roles.filter((t) => t.role === 'sf').length, 1);
 console.log(
-  'PASS tier selection, duplicate control, quantities, approvals, revision, old drafts and SF roles',
+  'PASS tier selection, duplicate control, quantities, approvals, read-only states, old drafts and SF roles',
 );
 
 // A correction applies only to the current line and never transfers ownership to another brand.
@@ -170,6 +181,19 @@ console.log('PASS cross-activity search, status filters, tier isolation and per-
 const supplyKeys = ['cost', 'rsp', 'available'];
 const supply = (r) => supplyKeys.map((k) => r[k]);
 const catalog = D.library();
+const demo = catalog.find((g) => g.shipperCode === '00812601');
+assert.ok(demo && catalog.slice(0, 6).includes(demo));
+assert.equal(demo.status, '已下架');
+assert.deepEqual(D.images(demo), []);
+const priorLibrary = catalog.filter((g) => g.id !== demo.id);
+store.set('brand-gifts-v1', JSON.stringify(priorLibrary));
+assert.deepEqual(D.library(), catalog);
+assert.deepEqual(JSON.parse(store.get('brand-gifts-v1')), priorLibrary);
+const completed = { ...demo, image: 'uploaded.jpg', shipperCode: 'CHANGED' };
+store.set('brand-gifts-v1', JSON.stringify([completed, ...priorLibrary]));
+assert.deepEqual(D.library().filter((g) => g.id === demo.id), [completed]);
+store.delete('brand-gifts-v1');
+console.log('PASS missing photo example, existing library and saved photo');
 const active = catalog.filter((r) => r.status === '已上架');
 const allGifts = D.plan(activity, '2026-12');
 D.selectGifts(allGifts, allGifts.tiers[0], active);
@@ -217,7 +241,7 @@ const current = D.plan(activity, '2026-12');
 D.selectGifts(current, current.tiers[0], [D.library()[0]]);
 const [row] = D.lines(current);
 const values = (l) => [l.alias, l.shipper, l.material, l.materialOwner, l.cost, l.rsp, l.available, l.qty, l.po];
-assert.deepEqual(values(row), ['选品测试', '好孩子', '000012', 'brand', '25.90', '0', 0, '', '']);
+assert.deepEqual(values(row), ['选品测试', '好孩子', '000012', 'brand', '25.90', '0', 0, '', undefined]);
 assert.equal(D.makeLine({ ...brandGift, shipper: '顺丰' }).materialOwner, '');
 assert.deepEqual(values(D.makeLine({ ...brandGift, direct: '否' })).slice(1, 4), ['', '', '']);
 Object.assign(row, { alias: '活动专属名', cost: 0, rsp: '', available: '', qty: '5', po: '8', materialOwner: 'sf' });
@@ -229,7 +253,10 @@ D.prefillDraft(current);
 assert.deepEqual(values(row), ['活动专属名', '顺丰', '', 'sf', '20', '40', '', '5', '8']);
 const copyDraft = D.copyMonth(activity, '2027-01', current);
 D.prefillDraft(copyDraft);
-assert.deepEqual(values(D.lines(copyDraft)[0]).slice(4), ['', '', '', '', '']);
+assert.deepEqual(values(D.lines(copyDraft)[0]).slice(4), ['20', '40', '', '', undefined]);
+// Old saved fields are inert, including malformed values. New lines do not create them.
+assert.equal(Object.hasOwn(D.lines(copyDraft)[0], 'po'), false);
+assert.deepEqual(D.issueFields({ ...first, qty: '10', po: '旧数据' }), {});
 for (const state of [{ status: '确认中' }, { status: '已退回' }, { status: '确认通过' }, { version: 2 }]) {
   const prior = Object.assign(structuredClone(current), state);
   D.lines(prior)[0].cost = '';
@@ -243,3 +270,61 @@ for (const override of [{ status: '已下架' }, { supplier: '顺丰' }, { id: '
   assert.equal(row.cost, '');
 }
 console.log('PASS brand defaults, zero values, draft-only backfill, manual overrides and delivery isolation');
+
+// Brand uploads no longer allocate a BG number. Material numbers can change or be absent.
+const uploadPlan = D.plan(activity, '2026-12');
+const newGift = { ...product, id: D.uid(), shipperCode: '000128' };
+const secondGift = { ...newGift, id: D.uid(), name: '同号另一款' };
+assert.equal(D.legacyGiftCode(newGift), '');
+assert.equal(D.giftRef(newGift), '000128');
+assert.equal(D.giftRef({ ...newGift, shipperCode: '' }), '—');
+assert.equal(D.legacyGiftCode(product), 'BG00002');
+D.selectGifts(uploadPlan, uploadPlan.tiers[0], [newGift, secondGift]);
+assert.equal(D.stats(D.lines(uploadPlan)).kinds, 2);
+assert.equal(D.reportRows([uploadPlan], { gift: '000128' }).length, 2);
+assert.equal(D.reportRows([uploadPlan], { gift: newGift.id }).length, 0);
+D.lines(uploadPlan)[0].material = 'ACT-002';
+assert.equal(D.reportRows([uploadPlan], { gift: 'ACT-002' }).length, 1);
+console.log('PASS material search and independent records without new unified gift codes');
+
+// A selection belongs to its tier. Editing one line must not change its siblings or a copied month.
+const audiencePlan = D.plan(activity, '2026-12');
+const audience = { productBrands: ['皇家', '源悦'], stages: ['2段', '3段'] };
+D.selectGifts(audiencePlan, audiencePlan.tiers[0], [newGift, secondGift], audience);
+const [one, two] = D.lines(audiencePlan);
+const nextMonth = D.copyMonth(activity, '2027-01', audiencePlan);
+const oldSignature = D.signature(audiencePlan, one);
+one.stages.push('4段');
+one.productBrands.pop();
+assert.notEqual(D.signature(audiencePlan, one), oldSignature);
+assert.deepEqual(two.productBrands, ['皇家', '源悦']);
+assert.deepEqual(two.stages, ['2段', '3段']);
+assert.deepEqual(D.lines(nextMonth)[0].stages, ['2段', '3段']);
+assert.deepEqual(D.lines(nextMonth)[0].productBrands, ['皇家', '源悦']);
+console.log('PASS audience selections preserved in copied months and isolated across gifts');
+
+assert.equal(D.supplyBalance({qty: '120', available: '100'}), -20);
+assert.equal(D.supplyBalance({qty: '1', available: 0}), -1);
+assert.equal(D.supplyBalance({qty: '20', available: '20'}), 0);
+for (const qty of ['0', '-1', '1.5', '']) assert.equal(D.supplyBalance({qty, available: '1'}), null);
+assert.equal(D.supplyBalance({qty: '50', available: ''}), null);
+const baseGift = { ...brandGift, image: 'base', direct: '是', status: '已上架', cost: '19.80' };
+const priorLine = { ...D.makeLine(baseGift), qty: 120, memo: '独立备注', cost: '10.10', rsp: '38' };
+const changedLine = { ...priorLine, available: '0', shipper: '顺丰', materialOwner: 'sf', material: 'SF-123',
+  gift: { ...priorLine.gift, name: '新名称', model: 'X1', supplierCode: 'OEM23', image: 'new', extraImages: ['2','3'] } };
+const otherBrand = { ...baseGift, id: 'other', name: '新名称', model: 'X1', supplier: 'Friso' };
+const [synced, untouched] = D.confirmedLibrary([baseGift, otherBrand], baseGift, priorLine, changedLine);
+assert.deepEqual([synced.name, synced.model, synced.supplierCode, synced.shipper, synced.shipperCode,
+  synced.available, synced.cost, synced.rsp, synced.qty, synced.memo, D.makeLine(synced).materialOwner],
+  ['新名称', 'X1', 'OEM23', '顺丰', 'SF-123', '0', baseGift.cost, baseGift.rsp, undefined, undefined, 'sf']);
+assert.deepEqual(D.images(synced), ['new', '2', '3']);
+assert.equal(untouched, otherBrand);
+assert.equal(baseGift.image, 'base');
+assert.throws(() => D.confirmedLibrary([otherBrand], baseGift, priorLine, changedLine), /唯一赠品/);
+assert.throws(() => D.confirmedLibrary([{ ...baseGift, cost: '0' }], baseGift, priorLine, changedLine), /其他页面更新/);
+assert.throws(() => D.confirmedLibrary([baseGift, { ...otherBrand, supplier: baseGift.supplier, model: 'ｘ１' }],
+  baseGift, priorLine, changedLine), /相同名称和型号/);
+console.log('PASS supply delta and isolated brand gift updates, duplicate and concurrent edit protection');
+
+assert.deepEqual([...D.productTypes].sort(), ['玩具','餐具','童车','绘本','家纺','小家电','厨具','水杯','箱包'].sort());
+console.log('PASS product type options from the gift catalog');

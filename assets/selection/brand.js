@@ -25,8 +25,7 @@ function notify(t) {
   toastTimer = setTimeout(() => ($('#toast').hidden = true), 3500);
 }
 
-// Static prototype of one server-side save. Codes are shared across brands and never come from the form.
-// Re-read on create under the same lock as edits, so two tabs cannot allocate the same sequence.
+// Re-read under the same lock as edits so two uploads cannot bypass duplicate checking.
 async function saveGifts(records, { id, statusOnly = false, button, error }) {
   if (button.disabled) return null;
   const owner = activeSupplier,
@@ -46,29 +45,24 @@ async function saveGifts(records, { id, statusOnly = false, button, error }) {
         seen.add(key);
       }
     }
-    let last = 0;
-    if (!id) {
-      for (const gift of live) {
-        const match = /^BG(\d+)$/.exec(gift.id);
-        if (match) last = Math.max(last, Number(match[1]));
-      }
-      if (last + records.length > 99999999) throw Error('统一赠品编码已用完，请联系管理员。');
-    }
     const updated = Selection.time();
-    const saved = records.map((record, i) => ({
+    const saved = records.map((record) => ({
       ...original,
       ...record,
       supplier: owner,
-      id: id || 'BG' + String(last + i + 1).padStart(8, '0'),
-      status: statusOnly ? record.status : original?.status || '已上架',
+      // This storage key survives material changes and is never a business code.
+      id: id || Selection.uid(),
+      status: statusOnly ? record.status : original?.status || (Selection.images(record).length ? '已上架' : '已下架'),
+      created: original ? original.created : updated,
       updated,
     }));
     if (id && !statusOnly) {
+      if (original.shipper !== saved[0].shipper || original.shipperCode !== saved[0].shipperCode)
+        delete saved[0].materialOwner;
       delete saved[0].category;
       delete saved[0].subtype;
     }
     const next = id ? live.map((g) => (g.id === id ? saved[0] : g)) : [...saved, ...live];
-    // The single write commits the records and their numbers together. Failure consumes no number.
     const serialized = JSON.stringify(next);
     localStorage.setItem('brand-gifts-v1', serialized);
     data = next;
@@ -101,27 +95,79 @@ async function saveGifts(records, { id, statusOnly = false, button, error }) {
 function query() {
   const filter = $('#filters'),
     visible = data.filter(canViewGift),
+    supplier = filter.elements.supplier,
     type = filter.elements.productType;
-  const types = Selection.unique(visible.map(Selection.productType).filter(Boolean)).sort((a, b) =>
+  const options = (items) => items.map((t) => `<option>${esc(t)}</option>`).join('');
+  const chosenBrand = supplier.value;
+  const brands = Selection.unique([...vendors, ...data.map((g) => g.supplier).filter(Boolean)]);
+  supplier.innerHTML = '<option value="">全部</option>' + options(brands);
+  supplier.disabled = !!activeSupplier;
+  supplier.closest('label').hidden = !!activeSupplier;
+  supplier.value = !activeSupplier && brands.includes(chosenBrand) ? chosenBrand : '';
+  const scoped = visible.filter((r) => !supplier.value || r.supplier === supplier.value);
+  const types = Selection.unique(scoped.map(Selection.productType).filter(Boolean)).sort((a, b) =>
     a.localeCompare(b, 'zh-CN'),
   );
-  const options = (items) => items.map((t) => `<option>${esc(t)}</option>`).join('');
   const chosenType = type.value;
   type.innerHTML = '<option value="">全部</option>' + options(types);
   type.value = types.includes(chosenType) ? chosenType : '';
-  $('#typeChoices').innerHTML = options(Selection.unique([...types, ...Selection.productTypes]));
   const f = Object.fromEntries(new FormData(filter));
-  filtered = visible.filter(
+  const results = scoped.filter(
     (r) =>
-      [r.name, r.model, r.id].join(' ').toLowerCase().includes(f.keyword.trim().toLowerCase()) &&
+      [r.shipperCode, r.name, r.model].join(' ').toLowerCase().includes(f.keyword.trim().toLowerCase()) &&
       (!f.productType || Selection.productType(r) === f.productType) &&
       (!f.shipper || r.shipper === f.shipper) &&
       (!f.status || r.status === f.status),
   );
+  filtered = results.filter((r) => !f.missing || missingImage(r) === (f.missing === 'yes'));
+  renderSummary(results);
   page = Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)));
   render();
 }
+const missingImage = (g) => !Selection.images(g).length;
+function renderSummary(results) {
+  const missing = results.filter(missingImage).length;
+  const noNumber = results.filter((r) => !r.shipperCode).length;
+  $('#summary').innerHTML = `
+    <div><strong>${results.length}</strong>赠品总数</div>
+    <div><strong class="published">${results.filter((r) => r.status === '已上架').length}</strong>已上架</div>
+    <button id="missingLink" class="${missing ? 'has-missing' : ''}" title="点击筛选缺图赠品" aria-pressed="${$('#filters').elements.missing.value === 'yes'}"><strong class="${missing ? 'missing' : ''}">${missing}</strong>缺少产品图</button>
+    <div><strong class="${noNumber ? 'missing' : ''}">${noNumber}</strong>缺少物料号</div>`;
+  $('#missingLink').onclick = () => {
+    const field = $('#filters').elements.missing;
+    field.value = field.value === 'yes' ? '' : 'yes';
+    $('#filters').requestSubmit();
+  };
+}
+$('#filters').elements.missing.onchange = () => $('#filters').requestSubmit();
+$('#audit').onclick = () => {
+  query();
+  const items = filtered.filter(missingImage);
+  $('#auditResult').textContent = `已核查当前查询结果 ${filtered.length} 款赠品，${items.length} 款缺少产品图。`;
+  $('#auditRows').innerHTML = items.length ? `<table><thead><tr><th>物料编号</th><th>产品名称</th><th>品牌方</th></tr></thead>
+    <tbody>${items.map((g) => `<tr><td class="missing">${esc(g.shipperCode || '未填写')}</td><td>${esc(g.name)}</td><td>${esc(g.supplier)}</td></tr>`).join('')}</tbody></table>` : '';
+  $('#showMissing').hidden = !items.length;
+  $('#auditDialog').showModal();
+};
+for (const button of document.querySelectorAll('[data-close-audit]'))
+  button.onclick = () => $('#auditDialog').close();
+$('#showMissing').onclick = () => {
+  $('#auditDialog').close();
+  $('#filters').elements.missing.value = 'yes';
+  $('#filters').requestSubmit();
+};
+const displayTime = (value) => esc(value || '—').replace(' ', '<br>');
 const price = (v) => (Selection.present(v) ? '¥' + Number(v).toFixed(2) : '—');
+function missingCover(gift) {
+  const icon = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/>
+    <path d="m4 17 5-4 4 3 3-3 4 4M20 2v5m0 3h.01"/>
+  </svg>`;
+  if (!ownsGift(gift))
+    return `<span class="missing no-photo" title="缺少产品图，请切换至所属品牌后补充">${icon}缺图</span>`;
+  return `<button type="button" class="missing no-photo" data-act="addImage" data-id="${esc(gift.id)}"
+    title="点击补充产品图" aria-label="为${esc(gift.name)}补充产品图">${icon}缺图</button>`;
+}
 function render() {
   $('#count').textContent = `赠品列表（${filtered.length}）`;
   $('#page').textContent = `${page} / ${Math.max(1, Math.ceil(filtered.length / 6))}`;
@@ -130,18 +176,16 @@ function render() {
   $('#rows').innerHTML =
     filtered
       .slice((page - 1) * 6, page * 6)
-      .map(
-        (
-          r,
-        ) => `<tr><td><div style="display:flex;gap:12px;align-items:center"><button type="button" class="gift-cover" data-act="photos" data-id="${esc(r.id)}" aria-label="预览${esc(r.name)}的${Selection.images(r).length}张图片"><img class="thumb" src="${esc(Selection.image(r))}" alt="${esc(r.name)}">${Selection.images(r).length > 1 ? `<span>${Selection.images(r).length} 张</span>` : ''}</button><div>${esc(r.name)}<div class="sub gift-code">${esc(r.id)}</div></div></div></td><td>${esc(Selection.productType(r))}<div class="sub">${esc(r.model)}</div></td>
+      .map((r) => `<tr><td class="material-no">${r.shipperCode ? esc(r.shipperCode) : '<span class="missing">未填写</span>'}</td>
+  <td><div class="gift-name">${missingImage(r) ? missingCover(r) : `<button type="button" class="gift-cover" data-act="photos" data-id="${esc(r.id)}" aria-label="预览${esc(r.name)}的${Selection.images(r).length}张图片"><img class="thumb" src="${esc(Selection.image(r))}" alt="${esc(r.name)}">${Selection.images(r).length > 1 ? `<span>${Selection.images(r).length} 张</span>` : ''}</button>`}<span>${esc(r.name)}</span></div></td><td>${esc(Selection.productType(r))}<div class="sub">${esc(r.model)}</div></td>
   <td>${esc(r.supplier)}</td><td>${esc(r.available ?? '') || '—'}</td><td>${price(r.rsp)}<div class="sub">${price(r.cost)}</div></td>
-  <td>${esc(r.shipper || '—')}<div class="sub">${esc(r.shipperCode || '—')}</div></td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${esc(r.status)}</span></td><td>${esc(r.updated)}</td>
+  <td>${esc(r.shipper || '—')}</td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${esc(r.status)}</span></td><td>${displayTime(r.created)}</td><td>${displayTime(r.updated)}</td>
   <td><button class="action" data-act="view" data-id="${esc(r.id)}">查看</button>${ownsGift(r)
     ? `<button class="action" data-act="edit" data-id="${esc(r.id)}">编辑</button><button class="action" data-act="toggle" data-id="${esc(r.id)}">${r.status === '已上架' ? '下架' : '上架'}</button>`
     : vendors.includes(r.supplier) ? `<button class="action" data-act="switch" data-id="${esc(r.id)}">切换至该品牌</button>` : ''}</td></tr>`,
       )
       .join('') ||
-    '<tr><td colspan="9" style="text-align:center;padding:60px;color:#677286">暂无符合条件的赠品，请调整查询条件或切换品牌方账号。</td></tr>';
+    '<tr><td colspan="11" style="text-align:center;padding:60px;color:#677286">暂无符合条件的赠品，请调整查询条件或切换品牌方账号。</td></tr>';
 }
 function openEditor(id, view = false) {
   const gift = data.find((x) => x.id === id);
@@ -190,6 +234,7 @@ $('#filters').onsubmit = (e) => {
   page = 1;
   query();
 };
+$('#filters').elements.supplier.onchange = () => $('#filters').requestSubmit();
 $('#filters').onreset = () =>
   setTimeout(() => {
     page = 1;
@@ -211,12 +256,20 @@ $('#rows').onclick = (e) => {
     notify('无权操作其他品牌的赠品');
     return;
   }
+  if (b.dataset.act === 'addImage' && ownsGift(r)) {
+    openEditor(r.id);
+    const add = $('#pictureGrid [data-pic="add"]');
+    add?.scrollIntoView({ block: 'center' });
+    add?.focus({ preventScroll: true });
+    return;
+  }
   if (b.dataset.act === 'photos') {
     GiftGallery.open(Selection.images(r), 0, r.name);
     return;
   }
   if (b.dataset.act === 'switch') return switchAccount(r.supplier);
   if (b.dataset.act === 'toggle') {
+    if (r.status !== '已上架' && missingImage(r)) return notify('请先补充产品图再上架');
     showStatusConfirm(r);
   } else openEditor(r.id, b.dataset.act === 'view');
 };
@@ -233,7 +286,8 @@ $('#editor').onsubmit = async (e) => {
   let r = Object.fromEntries(new FormData(e.target));
   r.supplier = activeSupplier;
   r = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.trim()]));
-  const error = BrandUpload.validate(r);
+  const originalType = current && data.find((gift) => gift.id === current)?.productType;
+  const error = BrandUpload.validate(r, originalType);
   if (error) {
     $('#error').textContent = error;
     return;
@@ -252,42 +306,24 @@ $('#editor').onsubmit = async (e) => {
     page = 1;
   }
   query();
-  notify(current ? '赠品资料已保存' : `已保存并上架，统一赠品编码 ${saved[0].id}`);
+  notify(current ? '赠品资料已保存' : '赠品已保存并上架');
 };
-$('#export').onclick = () => {
+$('#export').onclick = async () => {
   query();
-  if (!filtered.length) {
-    notify('暂无可导出的赠品');
-    return;
+  if (!filtered.length) return notify('暂无可导出的赠品');
+  const button = $('#export');
+  const records = filtered;
+  button.disabled = true;
+  button.textContent = '打包中…';
+  try {
+    await SelectionExport.giftArchive(records, BrandUpload.columns);
+    notify(`已按查询条件导出 ${records.length} 款赠品的表格和图片`);
+  } catch (err) {
+    notify('导出失败，' + err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = '导出表格和图片';
   }
-  const columns = [
-    ['id', '统一赠品编码'],
-    ...Object.entries(BrandUpload.columns),
-    ['photoCount', '产品图片数量'],
-    ['status', '状态'],
-    ['updated', '更新时间'],
-  ];
-  const cell = (v) =>
-    '"' +
-    String(v ?? '')
-      .replace(/^[=+@-]/, "'$&")
-      .replace(/"/g, '""') +
-    '"';
-  let csv =
-    '\uFEFF' +
-    [
-      columns.map((x) => cell(x[1])).join(','),
-      ...filtered.map((r) =>
-        columns.map(([k]) => cell(k === 'photoCount' ? Selection.images(r).length : r[k])).join(','),
-      ),
-    ].join('\r\n');
-  let a = document.createElement('a'),
-    url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.href = url;
-  a.download = '品牌方赠品查询结果.csv';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  notify('已导出查询结果');
 };
 function syncLibrary() {
   if (
@@ -331,7 +367,7 @@ function showStatusConfirm(r) {
   const action = r.status === '已上架' ? '下架' : '上架';
   pendingStatus = { id: r.id, status: r.status, supplier: activeSupplier };
   $('#statusTitle').textContent = '确认' + action + '赠品';
-  $('#statusGift').textContent = r.name + '（' + r.id + '）';
+  $('#statusGift').textContent = r.name + (r.shipperCode ? '（' + r.shipperCode + '）' : '');
   $('#statusDescription').textContent =
     action === '下架'
       ? '下架后，该赠品将不再出现在新的活动选品中。是否确认下架？'
