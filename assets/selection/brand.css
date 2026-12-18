@@ -82,8 +82,9 @@
 #modal #pictureGrid .photo-cell img {
   height: 95px;
 }
-#filters label[hidden] {
-  display: none;
+#filters input[readonly] {
+  background: #f4f7fa;
+  color: #50647d;
 }
 #filters label {
   flex: 1 1 98px;

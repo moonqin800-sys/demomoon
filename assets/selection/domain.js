@@ -39,6 +39,7 @@ const Selection = (() => {
   const products = ['源悦', '皇家', '旺玥', '莼悦', '妈妈粉', '美素佳儿', '皇家美素佳儿', '纯悦'];
   const uid = () => crypto.getRandomValues(new Uint32Array(2)).join('-');
   const time = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16);
+  const validTime = (at) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at);
   const clone = (x) => structuredClone(x);
   const unique = (a) => [...new Set(a)];
   const read = (k, fallback = []) => {
@@ -299,6 +300,8 @@ const Selection = (() => {
           if (data.assets?.[l.gift.image]) l.gift.image = data.assets[l.gift.image];
           if (l.gift.extraImages)
             l.gift.extraImages = l.gift.extraImages.map((src) => data.assets?.[src] || src);
+          if (!validTime(l.createdAt) || !validTime(l.updatedAt))
+            [l.createdAt, l.updatedAt] = lineTimes(v, l);
           if ((data.schema || 1) < 3) {
             // Old reviews covered the material number. Do not infer ownership from the carrier.
             delete l.checks.sf;
@@ -425,9 +428,11 @@ const Selection = (() => {
       available: g.available ?? '',
     };
   }
-  function makeLine(g, useReference = true) {
+  function makeLine(g, useReference = true, at = time()) {
     return {
       id: uid(),
+      createdAt: at,
+      updatedAt: at,
       gift: snapshot(g),
       ...brandDefaults(g),
       copied: !useReference,
@@ -467,14 +472,15 @@ const Selection = (() => {
     if (!gifts.length) throw Error('请先选择赠品');
     const ids = [...tier.refs.map((id) => p.lines[id].gift.id), ...gifts.map((g) => g.id)];
     if (unique(ids).length !== ids.length) throw Error('同一坎级不能重复选择同款赠品');
+    const at = time();
     const refs = gifts.map((g) => {
-      const l = makeLine(g);
+      const l = makeLine(g, true, at);
       l.productBrands = [...(audience.productBrands || [])];
       l.stages = [...(audience.stages || [])];
       p.lines[l.id] = l;
       return l.id;
     });
-    tier.refs.push(...refs);
+    tier.refs.unshift(...refs);
   }
   const places = (p) => tiers(p).flatMap((t) => t.refs.map((id, i) => ({ t, id, i, l: p.lines[id] })));
   const uses = (p, id) => places(p).filter((x) => x.id === id);
@@ -528,14 +534,28 @@ const Selection = (() => {
       rejected: items.some((t) => t.check?.ok === false),
     }));
   }
+  // A brand-owned material number shares the brand decision, even when SF ships the gift.
+  function checkRole(l, role) {
+    if (role !== 'sf' || needsSF(l)) return role;
+    return l.materialOwner ? 'brand' : null;
+  }
   function checkStatus(p, l, role) {
-    if (role === 'sf' && !needsSF(l)) return l.materialOwner ? '随品牌方确认' : '待选择归属';
-    const check = l.checks[role];
+    const source = checkRole(l, role);
+    if (!source) return '待选择归属';
+    const check = l.checks[source];
     if (check) return check.ok ? '已确认' : '已退回';
     return p.status === '草稿' ? '未提交' : p.status === '已退回' ? '待重提' : '待确认';
   }
   const abnormal = (l) =>
     issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok) || Object.values(l.checks).some((c) => !c.ok);
+  // The activity table and the filtered workbook share the same query.
+  function queryPlans(plans, { month, keyword = '', brand, status }) {
+    const term = keyword.trim().toLowerCase();
+    return plans.filter((a) =>
+      a.month === month && (!status || a.status === status) && (!brand || a.brand === brand) &&
+      (a.name + a.code).toLowerCase().includes(term),
+    );
+  }
   // A line belongs to its plan. The same gift may occur in several tiers and activities.
   function reportRows(plans, f) {
     const matches = (term, ...values) => !term || values.some((v) => String(v || '').toLowerCase().includes(term.toLowerCase()));
@@ -546,7 +566,8 @@ const Selection = (() => {
         (!f.supplier || l.gift.supplier === f.supplier) && matches(f.gift, l.alias, l.gift.name, legacyGiftCode(l.gift), l.gift.shipperCode, l.material) &&
         (!f.tier || uses(plan, l.id).some(({t}) => t.n === +f.tier)) && (!f.only || abnormal(l)) &&
         (!f.brandStatus || checkStatus(plan, l, 'brand') === f.brandStatus) &&
-        (!f.materialStatus || checkStatus(plan, l, 'sf') === f.materialStatus)
+        (!f.materialStatus || checkStatus(plan, l, 'sf') === f.materialStatus ||
+          (f.materialStatus === '随品牌方确认' && checkRole(l, 'sf') === 'brand'))
       ).map((l) => ({ plan, l }));
     });
   }
@@ -680,6 +701,7 @@ const Selection = (() => {
   function decide(p, l, ok, remark = '', canSupply = '', at = time(), role = 'brand') {
     if (role === 'sf' && !needsSF(l)) throw Error('该物料号随赠品一并确认');
     const by = role === 'sf' ? sfAccount : l.gift.supplier;
+    l.updatedAt = at;
     l.checks[role] = {
       ok,
       remark,
@@ -750,11 +772,36 @@ const Selection = (() => {
     }
     return list;
   }
+  // Compare only the saved detail fields. Reordering a tier or saving another row is not an edit.
+  function stampLineChanges(p, previous, at = time()) {
+    const oldTiers = new Map(places(previous).map(({id, t}) => [id, t]));
+    const values = (l, t) => JSON.stringify([
+      t?.n, t?.note, l.alias, l.productBrands, l.stages, l.shipper, l.material, l.materialOwner,
+      String(l.qty), l.cost, l.rsp, l.available, l.memo, l.checks,
+    ]);
+    for (const {id, l, t} of places(p)) {
+      const old = previous.lines[id];
+      const submitted = previous.status !== p.status && p.status === '确认中' && !l.checks.brand?.ok;
+      if (!old || submitted || values(l, t) !== values(old, oldTiers.get(id))) l.updatedAt = at;
+    }
+  }
+  function lineTimes(p, l) {
+    if (validTime(l.createdAt) && validTime(l.updatedAt)) return [l.createdAt, l.updatedAt];
+    // Pre-v2.83 demo rows lack an added time. Use the plan's first event, bounded by
+    // the earliest known line event. With no event at all, use the start of the period.
+    const first = p.log?.findLast((event) => validTime(event.at))?.at;
+    const events = [l.updatedAt, l.checks.brand?.at, l.checks.sf?.at].filter(validTime).sort();
+    const periodStart = (p.start || p.month + '-01').slice(0, 10) + ' 00:00';
+    const created = validTime(l.createdAt) ? l.createdAt
+      : [first, events[0]].filter(Boolean).sort()[0] || periodStart;
+    const updated = validTime(l.updatedAt) ? l.updatedAt : [created, ...events].sort().at(-1);
+    return [created, updated];
+  }
   function log(p, action, who = '业务运营') {
     p.log.unshift({ at: time(), who, action, version: p.version });
   }
   function copyMonth(a, m, source) {
-    const p = plan(a, m);
+    const p = plan(a, m), at = time();
     p.tiers = tiers(source).map((t) => {
       const selected = new Set(),
         refs = [];
@@ -762,7 +809,7 @@ const Selection = (() => {
         const orig = source.lines[old];
         if (selected.has(orig.gift.id)) continue;
         selected.add(orig.gift.id);
-        const l = makeLine(orig.gift, false);
+        const l = makeLine(orig.gift, false, at);
         Object.assign(l, {
           alias: orig.alias,
           productBrands: [...(orig.productBrands || [])],
@@ -820,13 +867,13 @@ const Selection = (() => {
     return {
       seq: 0,
       plans: campaigns.map((a, i) => {
-        const p = plan(a, '2026-12');
+        const p = plan(a, '2026-12'), at = '2026-11-23 15:36';
         p.tiers = Object.entries(sampleTiers[i]).map(([n, photos]) => ({
           n: +n,
           note: i === 2 && +n === 3 ? '山姆专享' : i === 1 && +n === 12 ? '仅部分客户' : '',
           refs: photos.map((photo) => {
             const g = catalog.find((x) => x.photo === photo),
-              l = makeLine(g);
+              l = makeLine(g, true, at);
             l.id = 'd' + i + '-' + n + '-' + photo;
             l.materialOwner = sampleOwner(l);
             l.qty = 100 * (1 + ((photo * 3) % 15));
@@ -840,7 +887,6 @@ const Selection = (() => {
         }));
         p.id = 'sample' + i;
         p.status = ['草稿', '确认中', '确认通过', '确认通过', '确认通过'][i];
-        const at = '2026-11-23 15:36';
         if (i)
           tasks(p).forEach(({ l, role }, idx) => {
             if (i !== 1 || (idx > 1 && role === 'brand')) decide(p, l, true, '', '', at, role);
@@ -862,6 +908,7 @@ const Selection = (() => {
     load,
     clone,
     time,
+    validTime,
     unique,
     days,
     period,
@@ -881,6 +928,8 @@ const Selection = (() => {
     makeLine,
     prefillDraft,
     selectGifts,
+    stampLineChanges,
+    lineTimes,
     places,
     lines,
     uses,
@@ -894,8 +943,10 @@ const Selection = (() => {
     vendors,
     brandProfiles,
     brandProgress,
+    checkRole,
     checkStatus,
     abnormal,
+    queryPlans,
     reportRows,
     progressSummary,
     exportable,

@@ -239,11 +239,12 @@ const SelectionExport = (() => {
     );
     return canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
   }
-  async function download(plans, byMonth = false) {
+  async function download(plans, scope = 'activity') {
     requireApproval(plans);
-    const label = plans[0].month + ' 赠品备货 · 确认通过';
+    const name = scope === 'query' ? '查询结果' : scope === 'month' || plans.length > 1 ? '月度' : plans[0].name;
+    const label = plans[0].month + ' 赠品备货 · ' + (scope === 'query' ? '查询结果 · ' : '') + '确认通过';
     const blob = await workbook(metadata(plans), label);
-    saveFile(blob, `${plans[0].month}_${byMonth || plans.length > 1 ? '月度' : plans[0].name}_赠品备货汇总_确认通过.xlsx`);
+    saveFile(blob, `${plans[0].month}_${name}_赠品备货汇总_确认通过.xlsx`);
   }
   async function workbook(sheets, label) {
     const zip = new JSZip(),

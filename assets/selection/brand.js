@@ -5,7 +5,8 @@ const $ = (s) => document.querySelector(s),
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
 const vendors = Selection.vendors;
-// The management page always starts with a cross-brand view. Confirmation accounts stay separate.
+// Pass the demo account to confirmation, never the management search filter.
+const reviewLink = $('a[href*="view=review"]');
 let activeSupplier = '';
 const canViewGift = (r) => !!r && (!activeSupplier || r.supplier === activeSupplier);
 const ownsGift = (r) => !!activeSupplier && canViewGift(r);
@@ -98,13 +99,13 @@ function query() {
     supplier = filter.elements.supplier,
     type = filter.elements.productType;
   const options = (items) => items.map((t) => `<option>${esc(t)}</option>`).join('');
-  const chosenBrand = supplier.value;
-  const brands = Selection.unique([...vendors, ...data.map((g) => g.supplier).filter(Boolean)]);
-  supplier.innerHTML = '<option value="">全部</option>' + options(brands);
-  supplier.disabled = !!activeSupplier;
-  supplier.closest('label').hidden = !!activeSupplier;
-  supplier.value = !activeSupplier && brands.includes(chosenBrand) ? chosenBrand : '';
-  const scoped = visible.filter((r) => !supplier.value || r.supplier === supplier.value);
+  if (!activeSupplier) {
+    const chosenBrand = supplier.value;
+    const brands = Selection.unique([...vendors, ...data.map((g) => g.supplier).filter(Boolean)]);
+    supplier.innerHTML = '<option value="">全部</option>' + options(brands);
+    supplier.value = brands.includes(chosenBrand) ? chosenBrand : '';
+  }
+  const scoped = activeSupplier || !supplier.value ? visible : visible.filter((r) => r.supplier === supplier.value);
   const types = Selection.unique(scoped.map(Selection.productType).filter(Boolean)).sort((a, b) =>
     a.localeCompare(b, 'zh-CN'),
   );
@@ -182,7 +183,7 @@ function render() {
   <td>${esc(r.shipper || '—')}</td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${esc(r.status)}</span></td><td>${displayTime(r.created)}</td><td>${displayTime(r.updated)}</td>
   <td><button class="action" data-act="view" data-id="${esc(r.id)}">查看</button>${ownsGift(r)
     ? `<button class="action" data-act="edit" data-id="${esc(r.id)}">编辑</button><button class="action" data-act="toggle" data-id="${esc(r.id)}">${r.status === '已上架' ? '下架' : '上架'}</button>`
-    : vendors.includes(r.supplier) ? `<button class="action" data-act="switch" data-id="${esc(r.id)}">切换至该品牌</button>` : ''}</td></tr>`,
+    : ''}</td></tr>`,
       )
       .join('') ||
     '<tr><td colspan="11" style="text-align:center;padding:60px;color:#677286">暂无符合条件的赠品，请调整查询条件或切换品牌方账号。</td></tr>';
@@ -234,7 +235,6 @@ $('#filters').onsubmit = (e) => {
   page = 1;
   query();
 };
-$('#filters').elements.supplier.onchange = () => $('#filters').requestSubmit();
 $('#filters').onreset = () =>
   setTimeout(() => {
     page = 1;
@@ -267,7 +267,6 @@ $('#rows').onclick = (e) => {
     GiftGallery.open(Selection.images(r), 0, r.name);
     return;
   }
-  if (b.dataset.act === 'switch') return switchAccount(r.supplier);
   if (b.dataset.act === 'toggle') {
     if (r.status !== '已上架' && missingImage(r)) return notify('请先补充产品图再上架');
     showStatusConfirm(r);
@@ -352,6 +351,20 @@ function switchAccount(brand) {
   $('#batchUpload').close();
   activeSupplier = brand;
   $('#supplierAccount').value = brand;
+  const filter = $('#filters');
+  const supplier = document.createElement(brand ? 'input' : 'select');
+  supplier.name = 'supplier';
+  if (brand) {
+    supplier.readOnly = true;
+    supplier.defaultValue = brand;
+  } else {
+    supplier.onchange = () => filter.requestSubmit();
+  }
+  filter.elements.supplier.replaceWith(supplier);
+  const url = new URL(reviewLink.href);
+  if (brand) url.searchParams.set('account', brand);
+  else url.searchParams.delete('account');
+  reviewLink.href = url.href;
   $('#accountHint').textContent = brand
     ? '维护本品牌的赠品资料，每款可上传 1–3 张图片。上架后业务即可选用。'
     : '总管理账号可查看和导出所有品牌方的赠品。切换至具体品牌方后可维护赠品资料。';

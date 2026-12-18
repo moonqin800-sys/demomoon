@@ -328,3 +328,92 @@ console.log('PASS supply delta and isolated brand gift updates, duplicate and co
 
 assert.deepEqual([...D.productTypes].sort(), ['玩具','餐具','童车','绘本','家纺','小家电','厨具','水杯','箱包'].sort());
 console.log('PASS product type options from the gift catalog');
+
+// Adding a batch preserves its selection order without retiming the previous rows.
+{
+  const draft = D.seed().plans[0], tier = draft.tiers[0];
+  const before = structuredClone(draft);
+  const batch = D.lines(draft).filter((l) => !tier.refs.includes(l.id)).slice(0, 2).map((l) => l.gift);
+  D.selectGifts(draft, tier, batch);
+  const [added, sibling, existing] = D.lines(draft);
+  assert.deepEqual([added.gift.id, sibling.gift.id], batch.map((g) => g.id));
+  assert.deepEqual(tier.refs.slice(2), before.tiers[0].refs);
+  const saved = '2026-12-18 13:00', edited = '2026-12-18 14:00', confirmed = '2026-12-18 15:00';
+  D.stampLineChanges(draft, before, saved);
+  assert.deepEqual(D.lineTimes(draft, existing), D.lineTimes(before, before.lines[existing.id]));
+  const previous = structuredClone(draft);
+  const created = added.createdAt;
+  added.memo = '本次选品备注';
+  D.stampLineChanges(draft, previous, edited);
+  assert.deepEqual(D.lineTimes(draft, added), [created, edited]);
+  assert.deepEqual(D.lineTimes(draft, sibling), [sibling.createdAt, saved]);
+  D.decide(draft, added, true, '', '', confirmed);
+  assert.deepEqual(D.lineTimes(draft, added), [created, confirmed]);
+  assert.deepEqual(D.lineTimes(draft, sibling), [sibling.createdAt, saved]);
+  delete added.createdAt;
+  delete added.updatedAt;
+  assert.deepEqual(D.lineTimes(draft, added), [before.log[0].at, confirmed]);
+  delete existing.createdAt;
+  delete existing.updatedAt;
+  assert.deepEqual(D.lineTimes(draft, existing), [before.log[0].at, before.log[0].at]);
+}
+console.log('PASS newest tier batch first, isolated detail timestamps and legacy timestamps');
+
+// Older locally added gifts have arbitrary IDs, including lines without any confirmations.
+{
+  const demo = D.seed().plans[1];
+  const [shared, pending] = D.lines(demo);
+  const separate = D.lines(demo).find(D.needsSF);
+  const first = '2026-12-15 09:30', decision = '2026-12-16 17:16';
+  demo.log = [{ at: '2026-12-18 13:09', action: '提交确认' }, { at: first, action: '新建选品' }];
+  for (const line of [shared, pending, separate]) {
+    delete line.createdAt;
+    delete line.updatedAt;
+  }
+  D.decide(demo, shared, true, '', '', decision);
+  delete shared.updatedAt;
+  const legacyRow = { ...shared, id: 'local-123' };
+  assert.deepEqual(D.lineTimes(demo, legacyRow), [first, decision]);
+  assert.deepEqual(D.lineTimes(demo, pending), [first, first]);
+  assert.deepEqual(D.lineTimes({ ...demo, log: [] }, pending), [demo.start + ' 00:00', demo.start + ' 00:00']);
+  assert.deepEqual(D.lineTimes({ ...demo, log: [] }, shared), [decision, decision]);
+  assert.deepEqual(D.lineTimes(demo, { ...shared, updatedAt: '2026-12-16 20:00' }), [first, '2026-12-16 20:00']);
+  store.set(D.key, D.serialize({seq: 7, plans: [demo]}));
+  const loaded = D.load().plans[0];
+  assert.equal(loaded.lines[pending.id].createdAt, first);
+  assert.equal(loaded.lines[shared.id].updatedAt, decision);
+  assert.deepEqual(loaded.log, demo.log);
+  assert.equal(D.checkRole(shared, 'sf'), 'brand');
+  assert.equal(D.checkStatus(demo, shared, 'sf'), '已确认');
+  assert.equal(D.checkStatus(demo, pending, 'sf'), '待确认');
+  assert.equal(D.checkStatus(demo, { ...pending, materialOwner: '' }, 'sf'), '待选择归属');
+  assert.equal(D.checkRole(separate, 'sf'), 'sf');
+  assert.equal(D.checkStatus(demo, separate, 'brand'), '已确认');
+  assert.equal(D.checkStatus(demo, separate, 'sf'), '待确认');
+  assert.deepEqual(D.reportRows([demo], { materialStatus: '待确认' }).map(r => r.l.id), [pending.id, separate.id]);
+  assert.equal(D.progressSummary(D.reportRows([demo], {})).material, 1);
+  D.decide(demo, separate, true, '', '', '2026-12-18 14:00', 'sf');
+  assert.equal(D.checkStatus(demo, separate, 'sf'), '已确认');
+  assert.equal(D.reportRows([demo], { materialStatus: '随品牌方确认' }).length, D.lines(demo).length - 1);
+}
+console.log('PASS historical demo dates, linked brand confirmations and independent SF status');
+
+{
+  // The browser loads photos.js before the domain. Provide thumbnails for the demo activities.
+  const D = Function('localStorage', 'demoPhotos', source + '\nreturn Selection;')(
+    { getItem: () => null }, Array(64).fill('demo.jpg'),
+  );
+  const plans = D.seed().plans, month = '2026-12';
+  const query = (f) => D.queryPlans(plans, {month, ...f});
+  const codes = (f) => query(f).filter(D.exportable).map((p) => p.code);
+  assert.equal(query({}).length, 5);
+  assert.deepEqual(codes({}), ['DEMO_KID', 'DEMO_PUR', 'DEMO_MUM']);
+  assert.deepEqual(codes({ keyword: ' dEmO_kiD ' }), ['DEMO_KID']);
+  assert.deepEqual(codes({ keyword: '主题', brand: '莼悦', status: '确认通过' }), ['DEMO_PUR']);
+  assert.deepEqual(codes({ brand: '旺玥', keyword: 'DEMO_PUR' }), []);
+  assert.equal(query({status:'确认中'}).length, 1);
+  assert.deepEqual(codes({status:'确认中'}), []);
+  assert.deepEqual(codes({status:'草稿'}), []);
+  assert.deepEqual(codes({month:'2027-01'}), []);
+}
+console.log('PASS activity query and approved workbook scope');

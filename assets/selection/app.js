@@ -15,8 +15,14 @@
     report = view === 'stock' || view === 'progress',
     isStock = view === 'stock';
   function route(page, plan, params = {}) {
-    const search = new URLSearchParams({ view: page, month: plan?.month || filters.month, v: '275' });
-    if (plan) search.set('plan', plan.id);
+    const search = new URLSearchParams({ view: page, month: plan?.month || filters.month, v: '289' });
+    if (plan) {
+      search.set('plan', plan.id);
+      if (plan.id === p?.id) {
+        for (const key of ['listKeyword', 'listBrand', 'listStatus'])
+          if (q.get(key)) search.set(key, q.get(key));
+      }
+    }
     if (archive && plan === p) search.set('version', plan.version);
     for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
     return 'csm-selection.html?' + search;
@@ -64,15 +70,15 @@
   const table = (headers, rows, empty = '暂无符合条件的记录', cls = '') =>
     `<div class="scroll ${cls}"><table><thead><tr>${headers.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headers.length}" class="empty">${empty}</td></tr>`}</tbody></table></div>`;
   const formdata = (f) => Object.fromEntries(new FormData(f));
-  let mineSelectedOnce = false,
-    toastTimer,
+  // In the prototype a named account represents a brand login. The HQ filter is independent.
+  let reviewAccount = review ? (q.get('account') || '').trim() : '';
+  let toastTimer,
     db,
     p,
     dirty = false,
     archive = false,
     reportFilter = {},
     focusId = q.get('line'),
-    reviewAccount = '',
     reviewRole = q.get('role') || '',
     reviewState = '待确认',
     reviewOrigin = '',
@@ -133,7 +139,10 @@
     const next = clone(db);
     const idx = next.plans.findIndex((x) => x.id === record.id);
     if (idx === -1) next.plans.unshift(clone(record));
-    else next.plans[idx] = clone(record);
+    else {
+      D.stampLineChanges(record, db.plans[idx], record.log[0]?.at);
+      next.plans[idx] = clone(record);
+    }
     store(next);
   }
   function change(fn, destination) {
@@ -167,7 +176,10 @@
     $$('.menu-group').forEach((g) => (g.open = g.contains(a)));
     const title = report ? `${isStock ? '选品明细' : '确认进度'} · ${active}` : active;
     document.title = title + ' · CSM管理后台';
-    bar.innerHTML = `<div class="trail">系统首页 <em>/</em> CSM管理后台 <em>/</em> <b>${active}</b></div><div class="who"><span class="demo">本地演示</span><i>${review ? '品' : '业'}</i>${review ? '品牌方' : '业务运营'}</div>`;
+    const accountControl = review
+      ? '<label class="review-account">品牌方账号（演示）<select id="supplierAccount" aria-label="品牌方账号（演示）"></select></label>'
+      : '<div class="who"><span class="demo">本地演示</span><i>业</i>业务运营</div>';
+    bar.innerHTML = `<div class="trail">系统首页 <em>/</em> CSM管理后台 <em>/</em> <b>${active}</b></div>${accountControl}`;
     if (report) return openReport();
     // Old bookmarks should never trigger a download on page load.
     if (view === 'export') {
@@ -175,16 +187,29 @@
       return location.replace(route(plan ? 'stock' : 'list', plan));
     }
     if (review) {
-      reviewAccount = q.get('account') || localStorage.getItem('csm-demo-supplier') || '';
+      $('#supplierAccount').onchange = (event) => {
+        reviewAccount = event.target.value;
+        reviewRole = '';
+        filters.brand = '';
+        filters.keyword = $('#filters').elements.keyword.value.trim();
+        const origin = db.plans.find((plan) => plan.id === reviewOrigin);
+        // Drop the previous deep-linked task so refresh cannot reopen it under another account.
+        history.replaceState(null, '', route('review', origin, { account: reviewAccount }));
+        reviews();
+      };
       reviewOrigin = q.get('plan') || '';
       const target = db.plans.find((a) => a.id === reviewOrigin);
       if (target) filters.month = target.month;
+      if (q.get('open') === 'first' && target?.status !== '确认中') reviewState = '';
       reviews();
       if (focusId && reviewOrigin) {
         const row = $$('[data-review-line]').find((el) => el.dataset.plan === reviewOrigin && el.dataset.reviewLine === focusId);
         if (row) $('[data-act=reviewOne]', row).click();
         else toast('该笔任务已处理或已变更，请查看最新确认状态');
-      } else if (q.get('open') === 'first') $('[data-act=reviewOne]')?.click();
+      } else if (q.get('open') === 'first') {
+        const row = $$('[data-review-line]').find((el) => !reviewOrigin || el.dataset.plan === reviewOrigin);
+        if (row) $('[data-act=reviewOne]', row).click();
+      }
       return;
     }
     const id = q.get('plan'),
@@ -247,7 +272,10 @@
         '选择活动和月份，按购买听数添加赠品，核对含税价格并填写预估量。',
         btn('new', '新增选品', '', 'primary', 'plus'),
       ) +
-      `<section class="box"><form class="filters" id="filters">${field('month', '选品月份', f.month, 'month', 'required')}${field('keyword', '活动名称 / 代码', f.keyword, 'search', 'placeholder="输入名称或活动代码"')}<label>产品品牌<select name="brand">${opts(unique([...D.products, ...db.plans.map((x) => x.brand)]), f.brand, '全部品牌')}</select></label><label>确认状态<select name="status">${opts(D.statuses, f.status, '全部状态')}</select></label><div class="actions"><button class="primary">查询</button>${btn('reset', '重置')}</div></form></section><section class="box" id="list"></section>`;
+      `<section class="box"><form class="filters" id="filters">${field('month', '选品月份', f.month, 'month', 'required')}${field('keyword', '活动名称 / 代码', f.keyword, 'search', 'placeholder="输入名称或活动代码"')}<label>产品品牌<select name="brand">${opts(unique([...D.products, ...db.plans.map((x) => x.brand)]), f.brand, '全部品牌')}</select></label><label>确认状态<select name="status">${opts(D.statuses, f.status, '全部状态')}</select></label><div class="actions report-buttons">
+        <button class="primary" type="submit">查询</button>${btn('reset', '重置')}
+        ${btn('excelQuery', '导出查询资料', '', 'outline', 'down', 'title="仅导出当前查询结果中确认通过的活动备货汇总（Excel）"')}
+      </div></form></section><section class="box" id="list"></section>`;
     const form = $('#filters');
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -274,22 +302,36 @@
   function monthExportButton(cls) {
     return btn('excelMonth', '导出本月资料', '', cls, 'down', 'title="下载所选月份全部确认通过活动的备货汇总（Excel）"');
   }
+  const timeHeaders = ['创建时间', '更新时间'];
+  const { validTime } = D;
+  function timeCells(values) {
+    return values.map((at, i) => {
+      const [date, clock] = validTime(at) ? at.split(' ') : [];
+      const value = date ? `<time datetime="${date}T${clock}+08:00">${date} <span>${clock}</span></time>` : '—';
+      return `<td class="record-time" data-label="${timeHeaders[i]}">${value}</td>`;
+    }).join('');
+  }
+  function selectionTimes(plan) {
+    const times = (plan.log || []).map((e) => e.at).filter(validTime);
+    return timeCells([times.at(-1), times[0]]);
+  }
   function showList() {
     $('.selection-tabs').innerHTML = selectionTabs();
-    const f = filters,
-      rows = monthly().filter(
-        (a) =>
-          (!f.status || a.status === f.status) &&
-          (!f.brand || a.brand === f.brand) &&
-          (a.name + a.code).toLowerCase().includes(f.keyword.trim().toLowerCase()),
-      );
+    const f = filters, rows = D.queryPlans(db.plans, f);
+    const open = (page, plan, label) => jump(page, plan, label, '', {
+      listKeyword: f.keyword, listBrand: f.brand, listStatus: f.status,
+    });
     $('#list').innerHTML =
-      `<div class="section-title"><h2>${html(f.month.replace('-', ' 年 '))} 月选品清单 <small>${rows.length} 条</small></h2><div class="actions">${btn('albumMonth', '预览本月图册', '', 'link', 'book')}${monthExportButton('outline')}</div></div>` +
+      `<div class="section-title"><h2>${html(f.month.replace('-', ' 年 '))} 月选品清单 <small>${rows.length} 条</small></h2><div class="actions">${monthExportButton('outline')}</div></div>` +
       table(
-        ['活动名称 / 代码', '产品品牌', '坎级数量', '赠品款数', '预估量（件）', '确认进度', '确认状态', '操作'],
+        ['活动名称 / 代码', '坎级数量', '赠品款数', '预估量（件）', '确认进度', '确认状态', ...timeHeaders, '操作'],
         rows.map((a) => {
           const st = stats(lines(a));
-          return `<tr><td>${jump('tiers', a, html(a.name))}<small>${html(a.code)}</small></td><td>${html(a.brand)}</td><td>${tiers(a).length}</td><td>${st.kinds}</td><td class="num">${num(st.qty)}</td><td>${jump('progress', a, progress(a))}</td><td>${badge(a.status)}</td><td><div class="actions">${jump('stock', a, '选品明细')}${D.exportable(a) ? link('excel', '导出资料', a.id, 'title="下载本活动的备货汇总（Excel）"') : jump(a.status === '确认中' ? 'progress' : 'tiers', a, { 草稿: '继续选品', 已退回: '修改重提', 确认中: '跟进确认' }[a.status] || '查看')}</div></td></tr>`;
+          const details = a.status === '草稿' ? '' : open('stock', a, '选品明细');
+          const action = D.exportable(a)
+            ? link('excel', '导出资料', a.id, 'title="下载本活动的备货汇总（Excel）"')
+            : open(a.status === '确认中' ? 'progress' : 'tiers', a, { 草稿: '继续选品', 已退回: '修改重提', 确认中: '查看进度' }[a.status] || '查看');
+          return `<tr><td>${open('tiers', a, html(a.name))}<small>${html(a.code)}</small></td><td>${tiers(a).length}</td><td>${st.kinds}</td><td class="num">${num(st.qty)}</td><td>${open('progress', a, progress(a))}</td><td>${badge(a.status)}</td>${selectionTimes(a)}<td><div class="actions">${details}${action}</div></td></tr>`;
         }),
         '该月暂无匹配的方案，可新增选品。',
       ) +
@@ -393,10 +435,17 @@
     if (archive || !D.exportable(p)) return '';
     return btn('excel', '导出备货汇总', '', 'primary', 'down') + btn('album', '活动图册', '', '', 'book');
   }
+  function listFilters() {
+    return { keyword: q.get('listKeyword'), brand: q.get('listBrand'), status: q.get('listStatus') };
+  }
   function planActions() {
     if (archive) return '';
-    if (canEdit()) return btn('save', '保存草稿') + btn('submit', submitLabel(), '', 'primary');
-    return p.status === '确认中' ? jump('review', p, '进入确认 ' + icon('next'), 'button primary') : '';
+    const back = btn('back', '返回');
+    if (canEdit()) return back + btn('save', '保存草稿') + btn('submit', submitLabel(), '', 'primary');
+    if (p.status !== '确认中') return back;
+    if (view === 'progress') return back + jump('review', p, '进入确认 ' + icon('next'), 'button primary');
+    const { brand, supplier, gift } = reportFilter;
+    return back + jump('progress', p, '查看确认进度 ' + icon('next'), 'button primary', { brand, supplier, gift });
   }
   function saveHint() {
     let hint = '修改后请保存草稿';
@@ -414,25 +463,13 @@
   function work() {
     if (report) return renderReport();
     document.body.classList.add('editing');
-    content.innerHTML = `<div class="work-title"><div class="actions">${jump('list', null, icon('back') + ' 选品清单')}<h1>${html(p.name)}</h1>${badge(p.status)}</div><div class="actions">${exportTools()}</div></div>
+    content.innerHTML = `<div class="work-title"><div class="actions">${jump('list', null, icon('back') + ' 选品清单', '', listFilters())}<h1>${html(p.name)}</h1>${badge(p.status)}</div><div class="actions">${exportTools()}</div></div>
       <div class="plan-meta"><span>${html(p.code)} <em>/</em> ${p.month} <em>/</em> ${p.start} 至 ${p.end} <em>/</em> ${html(p.brand)}</span>${saveHint()}</div>
       <div id="workspace"></div>${dock()}`;
     showTiers();
     totals();
   }
-  function migrationHint() {
-    const workspace = $('#workspace');
-    const needed = canEdit() && lines(p).some((l) => l.previousRows && !present(l.qty));
-    const hint = $('#migration-hint', workspace);
-    if (!needed) hint?.remove();
-    else if (!hint)
-      workspace.insertAdjacentHTML(
-        'afterbegin',
-        `<div class="note amber" id="migration-hint">请按坎级重新分配旧版选品的预估量。${link('previous', '查看原明细')}</div>`,
-      );
-  }
   function totals() {
-    migrationHint();
     const ls = lines(p),
       st = stats(ls),
       needsAttention = ls.some(D.abnormal);
@@ -458,7 +495,7 @@
     const addTier = edit ? btn('tierNew', '新增坎级', '', 'dashed', 'plus') : '';
     const workspace = $('#workspace');
     workspace.innerHTML =
-      (edit ? shipperOptions() + '<p class="tier-guide">按购买听数添加赠品。同款赠品在不同坎级分别填写预估量，价格与可用量由品牌方维护。</p>' : '') +
+      (edit ? shipperOptions() : '') +
       (groups.length ? addTier : '') +
       groups.map((t) => {
         const tools = edit ? `<div class="actions"><div class="tier-tools">${link('tierEdit', '编辑坎级', t.n)}${link('delTier', '删除', t.n)}</div>
@@ -471,40 +508,6 @@
       }).join('') + addTier;
     $$('.stock', workspace).forEach((wrap) => bindStock(wrap, edit));
     focusLine(edit);
-  }
-  function previousRows() {
-    const rows = lines(p)
-      .filter((l) => l.previousRows)
-      .flatMap((l) =>
-        l.previousRows.map(
-          (r) =>
-            `<tr>${[l.gift.name, useText(p, l), r.levels.map((n) => n + ' 听').join('、'), r.qty, r.cost, r.rsp, r.available, r.shipper, r.material, D.ownerName({ ...l, materialOwner: r.materialOwner }), r.alias, r.memo].map((v) => `<td>${html(present(v) ? v : '—')}</td>`).join('')}</tr>`,
-        ),
-      );
-    modal(
-      '原选品明细',
-      '<p>原预估量仅供分配参考。同一笔原记录可能对应多个新坎级，请勿重复累加。</p>' +
-        table(
-          [
-            '赠品',
-            '当前坎级',
-            '原坎级',
-            '原预估量',
-            '采购价',
-            '零售价',
-            '可用量',
-            '发货商',
-            '发货物料号',
-            '物料号归属',
-            '展示名称',
-            '备注',
-          ],
-          rows,
-        ),
-      null,
-      null,
-      'wide',
-    );
   }
   function tierDialog(old) {
     const t = old ? currentT(old) : { refs: [], note: '', n: '' };
@@ -558,7 +561,6 @@
     if (!productBrands.length || !stages.length) throw Error('请至少选择一个美素产品品牌和一个阶段');
     return { productBrands, stages };
   }
-  const audienceText = (line) => [line.productBrands?.join('、'), line.stages?.join('、')].filter(Boolean).join(' · ');
   function editAudience(l) {
     const d = modal('编辑美素产品品牌和阶段', `<strong>${html(l.gift.name)} · ${html(useText(p, l))}</strong>${audienceFields(l, p)}`,
       '确定', (_, form) => {
@@ -608,7 +610,7 @@
           )
         )
           throw Error('所选赠品资料已变更，请关闭赠品库后重新选择');
-        const gifts = current.filter((g) => chosen.has(g.id)).map(clone);
+        const gifts = [...chosen].map((id) => clone(current.find((g) => g.id === id)));
         for (const g of gifts) {
           const resize = async (src) => {
             if (!src || src.length <= 50000) return src;
@@ -631,6 +633,10 @@
         if (!d.open) return false;
         D.selectGifts(p, t, gifts, audience);
         redraw();
+        requestAnimationFrame(() => {
+          const first = $(`.tier[data-tier="${t.n}"] tr[data-line]`);
+          first?.scrollIntoView({ block: 'nearest' });
+        });
         toast(
           `${t.n} 听礼已加入 ${gifts.length} 款赠品，请在明细表填写预估量并核对资料`,
         );
@@ -936,30 +942,61 @@
       const summary = stats(list);
       return `赠品 ${summary.kinds} 款 · 预估 ${num(summary.qty)} 件 · ${summary.missing ? '已填金额' : '预估金额'} ${money(summary.amount)}`;
     }
-    $('#workspace').innerHTML = `<div class="box">
-      <div class="section-title"><h2>明细列表 <small id="rowTotals">${rowTotals()}</small></h2>
-        <div class="actions">${p ? exportTools() : ''}</div></div>
-      ${edit ? shipperOptions() + '<p class="instruction">价格与可用量由品牌方维护。按坎级填写预估量，红框标出待补全的字段。保存与提交确认覆盖整个活动。</p>' : ''}
-      ${stockTable(rows, edit)}</div>`;
-    bindStock($('.stock'), edit, () => { $('#rowTotals').textContent = rowTotals(); }, rows);
-    if (p) migrationHint();
+    const header = `<div class="section-title"><h2>明细列表 <small id="rowTotals">${rowTotals()}</small></h2>
+      <div class="actions">${p ? exportTools() : ''}</div></div>`;
+    if (['确认中', '确认通过'].includes(p ? p.status : reportFilter.status)) {
+      readOnlyTiers(rows, header);
+    } else {
+      $('#workspace').innerHTML = `<div class="box">${header}
+        ${edit ? shipperOptions() + '<p class="instruction">价格与可用量由品牌方维护。按坎级填写预估量，红框标出待补全的字段。保存与提交确认覆盖整个活动。</p>' : ''}
+        ${stockTable(rows, edit)}</div>`;
+      bindStock($('.stock'), edit, () => { $('#rowTotals').textContent = rowTotals(); }, rows);
+    }
     focusLine(edit);
+  }
+  function readOnlyTiers(rows, header, progressCells) {
+    // Group filtered lines once, including older records shared by multiple tiers.
+    const groups = new Map();
+    for (const row of rows) {
+      const {plan, l} = row;
+      const label = useText(plan, l);
+      const key = JSON.stringify([plan.id, label]);
+      if (!groups.has(key)) {
+        const levels = uses(plan, l.id);
+        groups.set(key, {plan, label, note: levels.length === 1 && levels[0].t.note, items: []});
+      }
+      groups.get(key).items.push(row);
+    }
+    const sections = [...groups.values()];
+    const workspace = $('#workspace');
+    const empty = progressCells ? '当前筛选下没有确认记录' : '当前筛选下没有选品明细';
+    workspace.innerHTML = `<div class="box">${header}${rows.length ? '' : `<div class="empty">${empty}</div>`}</div>` +
+      sections.map(({plan, label, note, items}) => {
+        const activity = p ? '' : jump(view, plan, html(activityLabel(plan))) + badge(plan.status);
+        const month = progressCells ? `<small>月份 ${html(plan.month)}</small>` : '';
+        return `<section class="box tier">
+          <div class="tier-title">${activity}<h3>${html(label)}</h3><small>${items.length} 款</small>${note ? badge(note) : ''}${month}</div>
+          ${tierTable(items, false, null, progressCells)}</section>`;
+      }).join('');
+    $$('.stock', workspace).forEach((wrap, i) => bindStock(wrap, false, null, sections[i].items));
   }
   function tierActions(t, i) {
     const ref = t.n + '|' + i;
-    return `<td><div class="line-actions">
-      ${link('left', '↑', ref, `aria-label="上移" ${i === 0 ? 'disabled' : ''}`)}
-      ${link('right', '↓', ref, `aria-label="下移" ${i === t.refs.length - 1 ? 'disabled' : ''}`)}
+    return `<td class="col-act"><div class="line-actions">
       ${link('remove', '移除', ref)}</div></td>`;
   }
-  function lineAudience(l, edit) {
-    const scope = audienceText(l);
-    return edit ? link('audience', html(scope || '设置品牌与阶段'), l.id, 'title="编辑美素产品品牌和阶段"') : html(scope);
+  function lineAudience(l, edit, stacked = false) {
+    const groups = [l.productBrands, l.stages].filter(items => items?.length);
+    const label = stacked
+      ? groups.map(items => `<span class="audience-group">${items.map(item => `<span>${html(item)}</span>`).join('、')}</span>`).join('')
+      : html(groups.map(items => items.join('、')).join(' · '));
+    return edit ? link('audience', label || '设置品牌与阶段', l.id, 'title="编辑美素产品品牌和阶段"') : label;
   }
-  function tierTable(rows, edit, tier) {
-    const headers = ['赠品信息', '美素赠品名称', '发货信息', '预估量（件）', '单价（含税）', '预估金额'];
-    if (edit) headers.push('操作');
-    headers.push('备注');
+  function tierTable(rows, edit, tier, progressCells) {
+    const headers = ['赠品信息', '美素赠品名称', '品牌与阶段', '品牌方', '发货信息', '预估量（件）', '单价（含税）', '预估金额', '备注'];
+    if (progressCells) headers.push('品牌方确认', '发货方确认');
+    else headers.push(...timeHeaders);
+    if (edit || progressCells) headers.push('操作');
     return table(headers, rows.map(({plan, l}, i) => {
       const value = (key, label) => cell(l, key, label, edit);
       const textField = (key, label, length, placeholder) => edit
@@ -968,11 +1005,11 @@
       return `<tr data-line="${html(l.id)}" data-plan="${html(plan.id)}">
         <td class="tier-gift"><div class="product">${photo(l.gift)}<div>
           ${link('inspect', html(l.gift.name), l.id)}
-          <small>品牌方 · ${html(l.gift.supplier)}</small>
-          <small class="line-audience">${lineAudience(l, edit)}</small>
-          <small class="stock-note"></small>${edit && l.previousRows ? link('previous', '查看原明细') : ''}
+          <small class="stock-note"></small>
         </div></div></td>
         <td class="col-alias">${textField('alias', '美素赠品名称', 48, '必填')}</td>
+        <td class="line-audience">${lineAudience(l, edit, true) || '—'}</td>
+        <td class="tier-supplier">${html(l.gift.supplier || '—')}</td>
         <td class="tier-shipping"><div>
           <label>发货商<span>${value('shipper', '发货商')}</span></label>
           <label>物料号<span>${value('material', '发货物料号')}</span></label>
@@ -987,28 +1024,29 @@
           <div class="col-rsp"><span>零售价</span>${value('rsp', '零售价（含税）')}</div>
         </td>
         <td class="subtotal">${money(D.amount(l))}</td>
-        ${edit ? tierActions(tier, i) : ''}
-        <td class="col-memo">${textField('memo', '备注', 100, '选填')}</td></tr>`;
-    }), '', 'stock tier-table');
+        <td class="col-memo">${textField('memo', '备注', 100, '选填')}</td>
+        ${progressCells ? progressCells(plan, l) : timeCells(D.lineTimes(plan, l))}
+        ${edit ? tierActions(tier, i) : ''}</tr>`;
+    }), '', progressCells ? 'stock tier-table progress-table' : 'stock tier-table detail-table');
   }
   function stockTable(rows, edit) {
     return table(
       ['赠品 / 对应坎级', '活动名称 / 代码', '发货商 / 发货物料号', '品牌方',
         ...columns.slice(0, 4).map((x) => x[1]), '预估金额', ...columns.slice(4).map((x) => x[1]),
-        '确认状态'],
+        '确认状态', ...timeHeaders],
       rows.map(({plan, l}) => {
         const cells = columns.map(([k, n]) =>
-          `<td class="col-${k}">${cell(l, k, n, edit)}${k === 'qty' ? '<small class="shortage-note warn" role="status"></small>' : ''}</td>`);
+          `<td class="col-${k}" data-label="${n}">${cell(l, k, n, edit)}${k === 'qty' ? '<small class="shortage-note warn" role="status"></small>' : ''}</td>`);
         const audience = lineAudience(l, edit);
         return `<tr data-line="${html(l.id)}" data-plan="${html(plan.id)}">
           <td><div class="product">${photo(l.gift)}<div>${link('inspect', html(l.gift.name), l.id)}
             <small class="line-tier">${html(useText(plan, l))}</small><small class="line-audience">${audience}</small>
-            <small class="stock-note"></small>${edit && l.previousRows ? link('previous', '查看原明细') : ''}</div></div></td>
+            <small class="stock-note"></small></div></div></td>
           ${activityCell(plan)}${deliveryCells(l, edit)}${cells.slice(0,4).join('')}<td class="subtotal">${money(D.amount(l))}</td>
-          ${cells.slice(4).join('')}<td>${badge(plan.status)}</td></tr>`;
+          ${cells.slice(4).join('')}<td data-label="确认状态">${badge(plan.status)}</td>${timeCells(D.lineTimes(plan, l))}</tr>`;
       }),
       edit && !lines(p).length ? jump('tiers', p, '返回活动选品，添加赠品') : '当前筛选下没有选品明细',
-      'stock',
+      'stock monthly-table',
     );
   }
   function focusLine(edit) {
@@ -1105,13 +1143,22 @@
   function confirmation() {
     const rows = D.reportRows(reportPlans(), reportFilter);
     const { brands, brandsDone, material, materialDone } = D.progressSummary(rows);
-    function checkCell(plan, l, role) {
-      const sf = role === 'sf', check = l.checks[role], status = D.checkStatus(plan, l, role);
-      if (sf && !D.needsSF(l)) return `<span class="muted">${status}</span>`;
-      const action = !archive && status === '待确认' ? jump('review', plan, sf ? '顺丰确认' : '去确认', 'check-link',
-        { account: sf ? D.sfAccount : l.gift.supplier, role, line: l.id }) : '';
+    function checkCell(plan, l, column) {
+      const role = D.checkRole(l, column);
+      const status = D.checkStatus(plan, l, column);
+      if (!role) return `<span class="muted">${html(status)}</span>`;
+      const account = role === 'sf' ? D.sfAccount : l.gift.supplier;
+      if (status === '待确认') {
+        const name = archive ? html(account) : jump('review', plan, html(account), 'check-link',
+          { account, role, line: l.id });
+        return `<div class="pending-check">${badge(status)}${name}</div>`;
+      }
+      const check = l.checks[role];
+      const result = status === '已确认'
+        ? `<div class="confirmed-check">${badge(status)}<span class="check-name">${html(check?.by || account)}</span></div>`
+        : badge(status);
       const note = [check?.remark, present(check?.canSupply) ? `可供 ${num(check.canSupply)} 件` : ''].filter(Boolean).join(' · ');
-      return `${badge(status)} ${action}${note ? `<small>${html(note)}</small>` : ''}${check?.at ? `<small>${html(check.at)}</small>` : ''}`;
+      return `${result}${note ? `<small>${html(note)}</small>` : ''}${check?.at ? `<small>${html(check.at)}</small>` : ''}`;
     }
     function rank({plan, l}) {
       if (Object.values(l.checks).some((c) => c.ok === false)) return 0;
@@ -1119,19 +1166,18 @@
       return l.checks.brand?.ok && (!D.needsSF(l) || l.checks.sf?.ok) ? 2 : 1;
     }
     const counter = (name, done, total, unit) => `<div class="progress">${name} <progress max="${total || 1}" value="${done}" class="${done && done === total ? 'complete' : ''}"></progress> <strong>${done} / ${total}</strong> ${unit}</div>`;
-    $('#workspace').innerHTML = `<section class="box"><div class="section-title"><h2>确认列表</h2><div class="actions">${p ? exportTools() : ''}</div></div>
+    const header = `<div class="section-title"><h2>确认列表</h2><div class="actions">${p ? exportTools() : ''}</div></div>
       <div class="progress-counts">${counter('品牌方已确认', brandsDone, brands, '家')}${counter('发货方已确认', materialDone, material, '项')}
-        <small>品牌方按活动分别统计，草稿不计入进度。</small></div>` +
-      (p?.status === '已退回' ? '<div class="note amber">请按退回意见修改后重新提交。未受影响的确认结果会保留。</div>' : '') +
-      table(['月份', '活动名称 / 代码', '赠品品牌方', '赠品', '发货商 / 物料号', '预估量', '品牌方确认', '发货方确认', '操作'],
-        rows.sort((a, b) => rank(a) - rank(b)).map((row) => {
-          const {plan, l} = row;
-          const fix = !archive && editable(plan) && rank(row) === 0 ? jump('stock', plan, '去修改', '', { line: l.id }) : '';
-          return `<tr data-plan="${html(plan.id)}" data-line="${html(l.id)}"><td>${html(plan.month)}</td>${activityCell(plan)}<td>${html(l.gift.supplier)}</td>
-            <td class="progress-gift">${html(l.alias || l.gift.name)}</td>
-            <td>${html(l.shipper)}<small>${html(l.material)}</small></td><td>${num(l.qty)}</td>
-            <td>${checkCell(plan, l, 'brand')}</td><td>${checkCell(plan, l, 'sf')}</td><td>${link('inspect', '赠品详情', l.id)} ${fix}</td></tr>`;
-        }), '当前筛选下没有确认记录', 'progress-table') + '</section>';
+        <small>品牌方按活动分别统计，发货方仅统计需单独确认的明细。草稿不计入进度。</small></div>` +
+      (p?.status === '已退回' ? '<div class="note amber">请按退回意见修改后重新提交。未受影响的确认结果会保留。</div>' : '');
+    const progressCells = (plan, l) => {
+      const fix = !archive && editable(plan) && rank({plan, l}) === 0 ? jump('stock', plan, '去修改', '', { line: l.id }) : '';
+      return `<td class="progress-check"><span class="check-label">品牌方确认</span><div>${checkCell(plan, l, 'brand')}</div></td>
+        <td class="progress-check"><span class="check-label">发货方确认</span><div>${checkCell(plan, l, 'sf')}</div></td>
+        <td class="progress-actions">${link('inspect', '赠品详情', l.id)}${fix}</td>`;
+    };
+    readOnlyTiers(rows.sort((a, b) => rank(a) - rank(b)), header, progressCells);
+    focusLine(false);
   }
   function confirmationHeader(dialog, plan) {
     $('.dialog-head h2', dialog).insertAdjacentHTML(
@@ -1145,7 +1191,7 @@
   function productHeading(gift) {
     return `<div class="confirm-subhead product-heading">
       <h3 id="giftTitle">产品信息</h3>
-      <span class="product-code">${D.legacyGiftCode(gift) ? '赠品编码' : '物料编号'} <output>${html(D.giftRef(gift))}</output></span>
+      ${gift.shipperCode ? `<span class="product-code">物料编号 <output>${html(gift.shipperCode)}</output></span>` : ''}
     </div>`;
   }
   function viewConfirmation({ p: plan, l, check }, status) {
@@ -1180,7 +1226,7 @@
           ['物料号确认方', D.needsSF(l) ? '顺丰（单独确认）' : D.ownerName(l)],
         ]) +
         `<section class="result-note ${check?.ok === false ? 'rejected' : ''}"><div>${badge(status)}${check ? `<span>${html(check.at)}</span>` : ''}</div>
-      ${check ? group([...(present(check.canSupply) ? [['可供数量', count(check.canSupply)]] : []), [check.ok ? '确认意见' : '退回原因', check.remark || '无']]) : '<p>业务修改并重新提交后可继续确认。</p>'}</section>`,
+      ${check ? group([...(present(check.canSupply) ? [['可供数量', count(check.canSupply)]] : []), [check.ok ? '确认意见' : '退回原因', check.remark || '无']]) : status === '待确认' ? '<p>等待品牌方确认。</p>' : '<p>业务修改并重新提交后可继续确认。</p>'}</section>`,
       null,
       null,
       'brand-confirm read-confirm',
@@ -1408,36 +1454,24 @@
   function reviews() {
     const plans = monthly().filter((a) => a.status !== '草稿');
     const all = plans.flatMap(tasks);
-    const accounts = unique([...all.map((t) => t.who), ...D.library().map((g) => g.supplier), ...D.vendors]);
+    const accounts = unique([...D.vendors, ...D.library().map((g) => g.supplier), ...all.map((t) => t.who)].filter(Boolean));
+    if (reviewAccount && !accounts.includes(reviewAccount)) accounts.push(reviewAccount);
+    $('#supplierAccount').innerHTML = opts(accounts, reviewAccount, '全部');
+    $('.menu-link[aria-current="page"]').href = route('review', null, { account: reviewAccount });
     const accountName = (who, role) =>
       who === D.sfAccount ? (role === 'sf' ? '顺丰 · 其他品牌物料号' : '顺丰 · 本品牌赠品') : who;
-    const byPlan = (t) => !reviewOrigin || t.p.id === reviewOrigin;
-    const can = (t) => t.p.status === '确认中' && !t.check;
-    const status = (t) => (t.check ? (t.check.ok ? '已确认' : '已退回') : can(t) ? '待确认' : '待重提');
-    if (!mineSelectedOnce && q.get('open') === 'first' && !q.has('account')) {
-      const available = all.filter((t) => byPlan(t) && t.role === 'brand' && can(t));
-      const entry = available.find((t) => t.who === reviewAccount) || available[0];
-      if (entry) {
-        reviewAccount = entry.who;
-        reviewRole = 'brand';
-      } else {
-        reviewState = '';
-        reviewAccount = all.find((t) => byPlan(t) && t.role === 'brand')?.who || reviewAccount;
-      }
-    } else if (!mineSelectedOnce && !q.get('account') && (!reviewAccount || reviewOrigin)) {
-      reviewAccount = all.find((t) => byPlan(t) && can(t))?.who || all.find(byPlan)?.who || reviewAccount;
-    }
-    if (!accounts.includes(reviewAccount)) reviewAccount = accounts[0];
-    mineSelectedOnce = true;
+    const isPending = (t) => t.p.status === '确认中' && !t.check;
+    const status = (t) => (t.check ? (t.check.ok ? '已确认' : '已退回') : isPending(t) ? '待确认' : '待重提');
+    const brand = reviewAccount || filters.brand;
+    const own = all.filter((t) => !brand || t.who === brand);
     const dual = reviewAccount === D.sfAccount;
-    // The originating activity selects the initial task, never a hidden list filter.
-    const own = all.filter((t) => t.who === reviewAccount);
     if (!dual) reviewRole = 'brand';
     else if (!['brand', 'sf'].includes(reviewRole))
-      reviewRole = own.find(can)?.role || own[0]?.role || 'brand';
+      reviewRole = own.find(isPending)?.role || own[0]?.role || 'brand';
     const sf = reviewRole === 'sf';
     const batchText = '批量确认';
-    const mine = own.filter((t) => t.role === reviewRole);
+    const mine = dual ? own.filter((t) => t.role === reviewRole) : own;
+    const can = (t) => !!reviewAccount && t.who === reviewAccount && t.role === reviewRole && isPending(t);
     function roleButton(role, label) {
       const count = own.filter((t) => t.role === role && can(t)).length;
       return btn(
@@ -1453,33 +1487,45 @@
       ? `<div class="tabs review-roles" aria-label="顺丰确认任务">${roleButton('brand', '本品牌赠品')}${roleButton('sf', '其他品牌物料号')}</div>`
       : '';
     const focused = plans.find((a) => a.id === reviewOrigin);
-    const visible = mine.filter((t) => !reviewState || status(t) === reviewState);
-    const pending = mine.filter(can).length;
-    const other = focused?.status === '确认中' && !pending && all.find((t) => can(t) && byPlan(t));
+    const keyword = filters.keyword.toLowerCase();
+    const visible = mine.filter((t) => {
+      if (reviewState && status(t) !== reviewState) return false;
+      const { gift, material } = t.l;
+      return [gift.shipperCode, gift.name, gift.model, material].join(' ').toLowerCase().includes(keyword);
+    });
+    const pending = mine.filter(isPending).length;
+    const title = dual ? (sf ? '顺丰物料号确认' : '顺丰赠品确认') : brand || '全部品牌方';
+    const brandField = reviewAccount
+      ? field('brand', '品牌方', reviewAccount, 'text', 'id="account" readonly')
+      : `<label>品牌方<select id="account" name="brand">${opts(accounts, filters.brand, '全部')}</select></label>`;
     selectedTask.clear();
     content.innerHTML =
       head(
         '品牌方赠品确认',
-        sf
+        !reviewAccount
+          ? '查看各品牌方的赠品确认记录及顺丰的物料号确认记录。'
+          : sf
           ? '核对其他品牌使用的顺丰物料号与赠品、型号是否匹配。供货数量由对应品牌方确认。'
           : dual
             ? '顺丰作为赠品品牌方，核对自有赠品的选品信息、产品资料与图片、价格、供货及发货信息。同一笔赠品只需确认一次。'
             : '核对本品牌的选品信息、产品资料与图片、价格、供货及发货信息。自有物料号一并确认，使用顺丰物料号时由顺丰确认号码。',
       ) +
-      `<section class="box filters">${field('month', '选品月份', filters.month, 'month', 'required')}<label>确认账号（演示）<select id="account">${accounts.map((w) => `<option value="${html(w)}" ${reviewAccount === w ? 'selected' : ''}>${html(w)}${all.some((t) => t.who === w && can(t)) ? ' · 待确认' : ''}</option>`).join('')}</select></label><label>确认状态<select id="review-status">${opts(['待确认', '已确认', '已退回', '待重提'], reviewState, '全部状态')}</select></label></section>` +
-      `<section class="box">${roles}<div class="section-title"><h2>${html(dual ? (sf ? '顺丰物料号确认' : '顺丰赠品确认') : reviewAccount)} <small>待确认 ${pending}</small></h2><div class="actions">${focused ? jump('progress', focused, '返回业务查看进度') : ''}${btn('batch', batchText, '', 'primary', '', 'disabled')}</div></div>` +
+      `<form class="box filters" id="filters">
+        ${field('month', '选品月份', filters.month, 'month', 'required')}
+        ${brandField}
+        ${field('keyword', '物料编号 / 产品名称 / 型号', filters.keyword, 'search', 'placeholder="请输入关键词"')}
+        <label>确认状态<select id="review-status">${opts(['待确认', '已确认', '已退回', '待重提'], reviewState, '全部状态')}</select></label>
+        <div class="actions"><button class="primary" type="submit">查询</button><button type="reset">重置</button></div>
+      </form>` +
+      `<section class="box">${roles}<div class="section-title"><h2>${html(title)} <small>待确认 ${pending}${keyword ? ` · 查询结果 ${visible.length} 条` : ''}</small></h2><div class="actions">${focused ? jump('progress', focused, '返回业务查看进度') : ''}${reviewAccount ? btn('batch', batchText, '', 'primary', '', 'disabled') : ''}</div></div>` +
       (focused && locked(focused)
         ? `<div class="note">「${html(focused.name)}」的品牌方和发货方均已确认。 ${jump('stock', focused, '返回业务查看选品明细 ' + icon('next'))}</div>`
-        : other
-          ? `<div class="note">当前账号在此分组的任务已完成。${btn('switchPending', `切换到${html(accountName(other.who, other.role))}继续处理`, '', 'link')}</div>`
-          : focused?.status === '已退回'
-            ? `<div class="note amber">「${html(focused.name)}」已退回，业务修改并重提后继续确认。</div>`
-            : '') +
+        : focused?.status === '已退回'
+          ? `<div class="note amber">「${html(focused.name)}」已退回，业务修改并重提后继续确认。</div>`
+          : '') +
       table(
         [
-          '<input aria-label="全选待确认" type="checkbox" id="select-all" ' +
-            (visible.some(can) ? '' : 'disabled') +
-            '>',
+          ...(reviewAccount ? [`<input aria-label="全选待确认" type="checkbox" id="select-all" ${visible.some(can) ? '' : 'disabled'}>`] : ['品牌方']),
           '赠品信息',
           ...(sf ? ['赠品品牌方'] : []),
           sf ? '顺丰物料号' : '发货商 / 物料号',
@@ -1489,38 +1535,47 @@
         ],
         visible.map((t, i) => {
           const { p: a, l } = t;
+          const firstCell = reviewAccount
+            ? `<input aria-label="勾选${html(l.alias)}" type="checkbox" data-task="${i}" ${can(t) ? '' : 'disabled'}>`
+            : html(t.who) + (t.role === 'sf' ? `<small>物料号确认 · ${html(l.gift.supplier)}赠品</small>` : '');
           const info = sf
             ? `<td>${html(l.gift.supplier)}</td><td><strong>${html(l.material)}</strong></td><td>${html(l.shipper)}</td>`
             : `<td>${html(l.shipper)}<small>${html(l.material)} · ${D.needsSF(l) ? '顺丰确认' : '本品牌确认'}</small></td><td>${num(l.available)} / ${num(l.qty)}${gap(l) ? `<small class="warn">${gap(l)}</small>` : ''}</td>`;
-          return `<tr data-plan="${html(a.id)}" data-review-line="${html(l.id)}"><td><input aria-label="勾选${html(l.alias)}" type="checkbox" data-task="${i}" ${can(t) ? '' : 'disabled'}></td><td><div class="product">${photo(l.gift)}<div>${html(sf ? l.gift.name : l.alias)}<small>${html(D.giftRef(l.gift))} · ${sf ? html(l.gift.model) : '零售价（含税）' + money(+l.rsp)}</small></div></div></td>${info}<td>${badge(status(t))}</td><td>${link('reviewOne', can(t) ? (sf ? '确认物料号' : '去确认') : '查看', i)}</td></tr>`;
+          return `<tr data-plan="${html(a.id)}" data-review-line="${html(l.id)}"><td>${firstCell}</td><td><div class="product">${photo(l.gift)}<div>${html(sf ? l.gift.name : l.alias)}<small>${html(D.giftRef(l.gift))} · ${sf ? html(l.gift.model) : '零售价（含税）' + money(+l.rsp)}</small></div></div></td>${info}<td>${badge(status(t))}</td><td>${link('reviewOne', can(t) ? (sf ? '确认物料号' : '去确认') : '查看', i)}</td></tr>`;
         }),
         mine.length
-          ? '当前筛选下没有记录，可切换确认状态查看其他结果。'
-          : '当前账号在所选范围内没有确认记录。',
+          ? '暂无符合条件的赠品，请调整关键词或确认状态。'
+          : '所选品牌方在该月份没有确认记录。',
       ) +
       '</section>';
-    $$('[data-act=reviewRole]').forEach((b) => (b.onclick = () => switchAccount(D.sfAccount, b.dataset.val)));
-    function switchAccount(who, role = '') {
-      reviewRole = role;
-      reviewAccount = who;
-
+    $$('[data-act=reviewRole]').forEach((b) => (b.onclick = () => {
+      reviewRole = b.dataset.val;
+      filters.keyword = '';
       reviewState = '待确认';
-      localStorage.setItem('csm-demo-supplier', who);
       reviews();
-    }
-    const nextBrand = $('[data-act=switchPending]');
-    if (nextBrand) nextBrand.onclick = () => switchAccount(other.who, other.role);
-    $('#account').onchange = (e) => switchAccount(e.target.value);
-    $('#review-status').onchange = (e) => {
-      reviewState = e.target.value;
+    }));
+    const form = $('#filters');
+    if (!reviewAccount) $('#account').onchange = () => form.requestSubmit();
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const { month, keyword, brand } = formdata(form);
+      if (!reviewAccount) filters.brand = brand;
+      if (month !== filters.month) reviewOrigin = '';
+      filters.month = month;
+      filters.keyword = keyword.trim();
+      reviewState = $('#review-status').value;
       reviews();
     };
-    $('input[name=month]').onchange = (e) => {
-      if (e.target.value) {
-        filters.month = e.target.value;
-        reviewOrigin = '';
-        reviews();
-      }
+    form.onreset = (event) => {
+      event.preventDefault();
+      filters.keyword = '';
+      filters.brand = '';
+      reviewState = '待确认';
+      reviews();
+    };
+    $('#review-status').onchange = () => form.requestSubmit();
+    form.elements.month.onchange = () => {
+      if (form.elements.month.value) form.requestSubmit();
     };
     function selected() {
       selectedTask = new Set($$('[data-task]:checked').map((el) => visible[+el.dataset.task]));
@@ -1530,7 +1585,7 @@
       $('#select-all').checked = selectedTask.size > 0 && selectedTask.size === visible.filter(can).length;
       $('#select-all').indeterminate = selectedTask.size > 0 && !$('#select-all').checked;
     }
-    $('#select-all').onchange = (e) => {
+    if (reviewAccount) $('#select-all').onchange = (e) => {
       $$('[data-task]:not(:disabled)').forEach((el) => (el.checked = e.target.checked));
       selected();
     };
@@ -1578,7 +1633,7 @@
       reviews();
       toast(updated ? '已更新本条选品和赠品库对应赠品' : ok ? '确认结果已保存' : '已退回业务修改');
     }
-    $('[data-act=batch]').onclick = () => {
+    if (reviewAccount) $('[data-act=batch]').onclick = () => {
       const picked = [...selectedTask],
         risk = sf ? [] : picked.filter((t) => gap(t.l));
       modal(
@@ -1601,10 +1656,9 @@
       b.onclick = () => {
         const t = visible[+b.dataset.val],
           { l, check } = t;
-        if (!sf) return can(t) ? confirmGift(t, record) : viewConfirmation(t, status(t));
+        if (t.role === 'brand') return can(t) ? confirmGift(t, record) : viewConfirmation(t, status(t));
         const details = [
           ['活动', t.p.name + ' · ' + t.p.month],
-          ...(D.legacyGiftCode(l.gift) ? [['赠品编码', D.legacyGiftCode(l.gift)]] : []),
           ['对应坎级', useText(t.p, l)],
           ['品牌方', l.gift.supplier],
           ['产品类型', D.productType(l.gift)],
@@ -1650,7 +1704,7 @@
     }
     return true;
   }
-  async function exportFile(arr, button, byMonth = false) {
+  async function exportFile(arr, button, scope = 'activity') {
     if (!allowed(arr)) return;
     if (
       arr
@@ -1664,8 +1718,9 @@
     try {
       button.disabled = true;
       toast('正在生成带图 Excel…');
-      await SelectionExport.download(arr, byMonth);
-      toast(byMonth ? `已导出 ${arr.length} 场确认通过活动的备货汇总` : '已导出本活动的备货汇总');
+      await SelectionExport.download(arr, scope);
+      if (scope === 'query') toast(`已导出查询结果中 ${arr.length} 场确认通过活动的备货汇总`);
+      else toast(scope === 'month' ? `已导出 ${arr.length} 场确认通过活动的备货汇总` : '已导出本活动的备货汇总');
     } catch (e) {
       toast('导出失败：' + e.message);
     } finally {
@@ -1732,6 +1787,8 @@
     switch (a) {
       case 'close':
         return b.closest('dialog').close();
+      case 'back':
+        return navigate(route('list', null, listFilters()));
       case 'new':
         return newPlan();
       case 'reset':
@@ -1741,16 +1798,22 @@
         return album([p]);
       case 'excel':
         return exportFile([v ? find(v) : p], b);
-      case 'excelMonth':
-      case 'albumMonth': {
+      case 'excelQuery': {
+        const form = $('#filters');
+        if (!form.reportValidity()) return;
+        const matches = D.queryPlans(D.load()?.plans || [], formdata(form));
+        if (!matches.length) return toast('当前查询没有匹配的活动');
+        const ready = matches.filter(D.exportable);
+        if (!ready.length) return toast('查询结果中暂无确认通过且可导出的活动');
+        return exportFile(ready, b, 'query');
+      }
+      case 'excelMonth': {
         const month = $('input[name=month]', content);
         if (month && !month.reportValidity()) return;
         const ready = monthly(D.load()?.plans || []).filter(D.exportable);
         if (!ready.length) return toast('所选月份暂无确认通过的活动');
-        return a === 'albumMonth' ? album(ready) : exportFile(ready, b, true);
+        return exportFile(ready, b, 'month');
       }
-      case 'previous':
-        return previousRows();
       case 'issues':
         return isStock ? applyReportFilters({ only: '1', expanded: '1' }) : navigate(route('stock', p, { only: '1' }));
       case 'problemLine':
@@ -1798,16 +1861,6 @@
             redraw();
           },
         );
-      }
-      case 'left':
-      case 'right': {
-        const { t, i } = atRef(v);
-        const j = i + (a === 'left' ? -1 : 1);
-        if (j >= 0 && j < t.refs.length) {
-          [t.refs[i], t.refs[j]] = [t.refs[j], t.refs[i]];
-          redraw();
-        }
-        return;
       }
       case 'save':
         saveDraft();

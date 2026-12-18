@@ -377,6 +377,12 @@ label.check {
   color: var(--muted);
   font-size: 13px;
 }
+.review-account {
+  flex-direction: row;
+  align-items: center;
+  color: var(--ink);
+}
+.review-account select { width: 160px; color: var(--ink); }
 .trail b {
   color: var(--ink);
   font-weight: 600;
@@ -443,6 +449,10 @@ label.check {
 .filters label {
   flex: 1 1 134px;
   min-width: 0;
+}
+.filters input[readonly] {
+  background: #f4f7fa;
+  color: #50647d;
 }
 .filters label:has(input[type='search']) {
   flex: 1.5 1 180px;
@@ -519,6 +529,45 @@ td:first-child .link {
 }
 td:first-child small {
   margin-top: 2px;
+}
+#list {
+  container-type: inline-size;
+}
+#list td:first-child a,
+#list td:first-child small {
+  max-width: 190px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#list time span {
+  color: var(--muted);
+}
+@container (max-width: 1330px) {
+  #list :is(th, td) { padding-inline: 9px; }
+  #list :is(th, td):first-child { padding-left: 18px; }
+  #list time span { display: block; margin-top: 2px; font-size: 12px; }
+  #list td:first-child :is(a, small) { max-width: 152px; }
+}
+@container (max-width: 1150px) {
+  #list td a:has(.progress) { display: block; }
+  #list .progress + small { white-space: nowrap; }
+  #list td:first-child :is(a, small) { max-width: 130px; }
+}
+@container (max-width: 1020px) {
+  #list :is(th, td) { padding-inline: 6px; }
+  #list td .actions { flex-direction: column; align-items: flex-start; gap: 3px; }
+  #list td:first-child :is(a, small) { max-width: 105px; }
+}
+@container (max-width: 940px) {
+  #list :is(th, td) { font-size: 12px; padding-inline: 5px; }
+  #list :is(th, td):first-child { padding-left: 10px; }
+  #list .progress { min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+  #list .badge { padding-inline: 5px; }
+  #list :is(th, td):last-child:not(:only-child) {
+    position: sticky;
+    right: 0;
+    box-shadow: -1px 0 var(--line);
+  }
 }
 .num {
   font-weight: 600;
@@ -636,10 +685,6 @@ body.editing #content {
 .tabs .muted {
   margin-left: auto;
   font-size: 12px;
-}
-.tier-guide {
-  font-size: 13px;
-  margin: 0 0 14px;
 }
 .dashed {
   border: 1px dashed #b8cade;
@@ -1381,12 +1426,6 @@ dd {
     break-after: auto;
   }
 }
-.stock .product .link + .link,
-.stock .product small + .link {
-  font-size: 12px;
-  font-weight: 400;
-  min-height: 21px;
-}
 .stock td .link {
   overflow-wrap: anywhere;
 }
@@ -2022,6 +2061,7 @@ dialog.brand-confirm {
 .report-grid + .report-grid { margin-top: 14px; }
 .report-grid[hidden], .brand-confirm .stock-hint[hidden] { display: none; }
 .report-grid .check { display: flex; flex-direction: row; align-items: center; height: 38px; gap: 8px; }
+.filters .report-buttons { margin-inline-start: auto; }
 .report-buttons { flex-wrap: nowrap; gap: 9px; }
 .report-buttons :is(button, .button) { min-height: 38px; padding: 6px 12px; }
 .report-buttons .link { font-size: 13px; padding: 0; gap: 3px; }
@@ -2031,17 +2071,10 @@ dialog.brand-confirm {
 .progress-counts strong { font-weight: 600; color: var(--ink); }
 .progress-counts small { margin: 0; }
 .progress-counts progress { width: 85px; }
-#workspace :is(.stock, .progress-table) { max-height: max(300px, calc(100dvh - 398px)); }
-.editing #workspace :is(.stock, .progress-table) { max-height: max(260px, calc(100dvh - 475px)); }
+#workspace .stock { max-height: max(300px, calc(100dvh - 398px)); }
+.editing #workspace .stock { max-height: max(260px, calc(100dvh - 475px)); }
 .activity-cell .badge { margin-top: 5px; padding: 1px 6px; }
-.activity-cell, .progress-gift { white-space: normal; overflow-wrap: anywhere; min-width: 136px; max-width: 205px; }
-.progress-table td, .progress-table th { padding: 12px 10px; }
-.progress-table :is(td,th):first-child { padding-left: 20px; }
-.progress-table .check-link { margin-left: 4px; }
-.progress-table td:not(.empty):last-child, #workspace .progress-table th:last-child {
-  position: sticky; right: 0; box-shadow: -3px 0 6px #27436609;
-}
-#workspace .progress-table th:last-child { z-index: 2; }
+.activity-cell { white-space: normal; overflow-wrap: anywhere; min-width: 136px; max-width: 205px; }
 .brand-confirm .confirm-scope {
   display: flex;
   align-items: flex-start;
@@ -2164,7 +2197,7 @@ dialog.brand-confirm {
   margin-top: 12px;
   font-size: 13px;
 }
-.editing #workspace .tier .stock {
+#workspace .tier .stock {
   min-height: 0;
   max-height: max(320px, calc(100dvh - 345px));
   border: 1px solid var(--line);
@@ -2205,34 +2238,48 @@ dialog.brand-confirm {
   .stock select[data-field='materialOwner'] { width: 134px; }
 }
 
-/* Keep the numerical columns together. The text fields share the remaining room. */
+/* Share the space left by the numeric columns across the six text columns. */
+.tier-table {
+  container-type: inline-size;
+  --min-table: 754px;
+}
 .tier-table table {
   table-layout: fixed;
-  min-width: 740px;
+  min-width: var(--min-table);
+  --cell-pad: 8px;
   --qty: 112px;
-  --price: 122px;
+  --price: 138px;
   --amount: 106px;
-  --actions: 78px;
+  --text-width: calc(max(100cqi, var(--min-table)) - var(--qty) - var(--price) - var(--amount) - var(--actions));
 }
-.tier-table table:not(:has(th:nth-child(8))) tr > th:first-child { width: 23%; }
-.tier-table table:not(:has(th:nth-child(8))) tr > th:nth-child(2) { width: 17%; }
 .tier-table tr > :is(th,td) {
-  padding: 10px 8px;
+  padding: 10px var(--cell-pad);
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
 }
-.tier-table tr > th:first-child { width: 19%; }
-.tier-table tr > th:nth-child(2) { width: 14%; }
-.tier-table tr > th:nth-child(3) { width: 16.5%; }
-.tier-table tr > th:nth-child(4) { width: var(--qty); text-align: right; }
-.tier-table tr > th:nth-child(5) { width: var(--price); }
-.tier-table tr > th:nth-child(6) { width: var(--amount); text-align: right; }
-.tier-table tr > th:nth-child(7):not(:last-child) { width: var(--actions); text-align: center; }
+/* Keep extra space before shipping, prices and notes in headers and rows. */
+.tier-table tr > :is(:nth-child(5), :nth-child(7), :nth-child(9)) {
+  padding-left: calc(3 * var(--cell-pad));
+}
+.tier-table tr > th:first-child { width: calc(var(--text-width) * .245); }
+.tier-table tr > th:nth-child(2) { width: calc(var(--text-width) * .18); }
+.tier-table tr > th:nth-child(3) { width: calc(var(--text-width) * .15); }
+.tier-table tr > th:nth-child(4) { width: max(70px, calc(var(--text-width) * .105)); }
+.tier-table .tier-supplier { font-size: 12px; }
+.tier-table tr > th:nth-child(5) { width: calc(var(--text-width) * .22); }
+.tier-table tr > th:nth-child(6) { width: var(--qty); text-align: right; }
+.tier-table tr > th:nth-child(7) { width: var(--price); }
+.tier-table tr > th:nth-child(8) { width: var(--amount); text-align: right; }
+.tier-table .line-audience .link { display: block; max-width: 100%; text-wrap: balance; }
+.tier-table .audience-group { display: block; }
+.tier-table .audience-group > span { display: inline-block; max-width: 100%; }
+.tier-table .audience-group + .audience-group { margin-top: 3px; font-size: 12px; }
+.tier-table tr > td.col-act { text-align: center; }
 .tier-table tr > :is(th,td):first-child { left: auto; box-shadow: none; }
 .tier-table .product > div { flex: 1; min-width: 0; width: auto; }
 .tier-table .product img { flex-shrink: 0; }
-.tier-table .product .link[data-act=inspect] { font-size: 14px; }
+.tier-table .product .link[data-act=inspect] { font-size: 14px; text-wrap: balance; }
 .tier-table .product small { font-size: 12px; }
 .tier-table tr .col-qty, .tier-table tr .subtotal { text-align: right; }
 .tier-table .subtotal { font-weight: 600; font-size: 14px; }
@@ -2265,44 +2312,164 @@ dialog.brand-confirm {
   gap: 6px;
 }
 .tier-shipping label > span { color: var(--ink); font-size: 13px; }
-.tier-table .line-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.tier-table .line-actions .link:nth-child(-n+2) {
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  font-size: 16px;
-}
-.tier-table .line-actions [data-act=remove] { grid-column: 1/-1; }
+.tier-table .line-actions { display: flex; justify-content: center; }
 .tier-table .line-actions .link:enabled:hover { background: var(--light); }
-@media (min-width: 1550px) {
-  .tier-table tr > th:first-child { width: 21%; }
-  .tier-table tr > th:nth-child(2) { width: 17%; }
-  .tier-table tr > th:nth-child(3) { width: 18%; }
-}
-@media (max-width: 1350px) {
-  .tier-table table { --qty: 102px; --price: 114px; --amount: 98px; --actions: 70px; }
-  .tier-table tr > :is(th,td) { padding-inline: 6px; }
+@container (max-width: 1198px) {
+  .tier-table table { --cell-pad: 6px; --qty: 102px; --price: 126px; --amount: 98px; }
   .tier-table tr td [data-field] { padding-inline: 6px; }
   .tier-table .subtotal { font-size: 13px; }
+  .tier-table .product img { width: 36px; height: 36px; }
   .tier-prices > div { gap: 5px; }
 }
-@media (max-width: 1250px) {
-  .tier-table table { --qty: 92px; --price: 102px; --amount: 92px; --actions: 65px; }
-  .tier-table table:not(:has(th:nth-child(8))) tr > th:first-child { width: 19%; }
-  .tier-table tr > th:first-child { width: 16%; }
-  .tier-table tr > th:nth-child(2) { width: 13%; }
-  .tier-table tr > th:nth-child(3) { width: 18.5%; }
-  .tier-table tr > :is(th,td) { padding-inline: 4px; }
+@container (max-width: 1058px) {
+  .tier-table table { --cell-pad: 5px; --qty: 92px; --price: 112px; --amount: 92px; }
   .tier-table tr > :is(th,td):first-child { padding-left: 8px; }
-  .tier-table tr > th { font-size: 12px; }
-  .tier-table .product { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .tier-table .product > div { max-width: 100%; }
+  .tier-table tr > th, .tier-table .line-audience .link { font-size: 12px; }
   .tier-table .product img { width: 32px; height: 32px; }
   .tier-table tr td [data-field] { padding-inline: 4px; font-size: 12px; }
   .tier-table tr td input.digits { font-size: 14px; }
   .tier-prices > div { gap: 0 4px; font-size: 12px; }
   .tier-shipping label { gap: 3px; }
 }
-@media (max-width: 1100px) {
-  .tier-table table { --qty: 86px; --price: 99px; --amount: 85px; --actions: 60px; }
+@container (max-width: 966px) {
+  .tier-table table { --cell-pad: 4px; --qty: 86px; --price: 107px; --amount: 85px; }
   .tier-table .subtotal { font-size: 12px; }
+}
+
+@container (max-width: 912px) {
+  .tier-table table { --price: 88px; }
+  .tier-table tr > th:first-child { width: calc(var(--text-width) * .23); }
+  .tier-table tr > th:nth-child(4) { width: calc(var(--text-width) * .1); }
+  .tier-table .tier-supplier { font-size: 12px; }
+  .tier-table .product { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .tier-table .product > div { max-width: 100%; }
+  .tier-table .product .link[data-act=inspect] { font-size: 12px; }
+  .tier-shipping label { grid-template-columns: minmax(0,1fr); gap: 1px; }
+  .tier-prices > div { display: block; text-align: left; }
+  .tier-prices div span:first-child { display: block; }
+}
+
+/* Keep dates attached to the detail and reserve the last column for editable actions. */
+.stock .record-time { font-size: 12px; font-variant-numeric: tabular-nums; }
+.stock .record-time time { white-space: nowrap; }
+.stock .record-time time span { display: block; margin-top: 2px; color: var(--muted); }
+.detail-table table {
+  --date-width: 90px;
+  --action-width: 0px;
+  --actions: calc(2 * var(--date-width) + var(--action-width));
+}
+.detail-table table:has(th:nth-child(12)) { --action-width: 54px; }
+.detail-table tr > th:is(:nth-child(10), :nth-child(11)) { width: var(--date-width); }
+.detail-table tr > th:nth-child(12) { width: var(--action-width); text-align: center; }
+
+/* Monthly details keep the quantities together and the timestamps visible beside the row status. */
+.monthly-table { container-type: inline-size; }
+.monthly-table td { overflow-wrap: anywhere; white-space: normal; }
+.monthly-table td:is(.col-memo, .col-alias) { max-width: 165px; }
+.monthly-table :is(.col-qty, .col-cost, .col-rsp, .col-available, .subtotal) { white-space: nowrap; }
+@container (min-width: 1680px) {
+  .monthly-table td :is(input,select)[data-field] { max-width: 110px; }
+  .monthly-table :is(th,td) { padding-inline: 6px; }
+}
+@container (max-width: 1679px) {
+  .monthly-table table, .monthly-table thead, .monthly-table tbody { display: block; }
+  .monthly-table thead { position: sticky; top: 0; z-index: 3; }
+  .monthly-table tr {
+    display: grid;
+    grid-template-columns: 2.3fr 1.4fr 1.65fr 1.7fr repeat(2, 1.19fr) .98fr 1fr 1.2fr;
+  }
+  .monthly-table tr > :is(th,td):nth-child(n) {
+    min-width: 0; max-width: none; align-content: center; position: static;
+    padding-inline: 8px; white-space: normal; box-shadow: none;
+  }
+  .monthly-table tr > :first-child { padding-left: 14px; }
+  .monthly-table th:nth-child(n+10) { display: none; }
+  .monthly-table td:only-child { grid-column: 1 / -1; }
+  .monthly-table td:nth-child(-n+9) { border-bottom: 0; }
+  .monthly-table .product > div { width: auto; min-width: 0; }
+  .monthly-table .owner-hint { min-width: 0; }
+  .monthly-table td :is(input,select)[data-field] { min-width: 0; width: 100%; scroll-margin-left: 0; }
+  .monthly-table td:nth-child(n+10) {
+    grid-column: span 2; display: flex; align-items: center; gap: 5px 8px;
+    padding-block: 7px; font-size: 12px; background: #f8fafc;
+  }
+  .monthly-table td:nth-child(12) { grid-column: span 1; }
+  .monthly-table td:nth-child(n+10)::before {
+    content: attr(data-label); color: var(--muted); flex-shrink: 0;
+  }
+  .monthly-table .record-time time span { display: inline; }
+}
+@container (max-width: 1599px) {
+  .monthly-table td:nth-child(12)::before { display: none; }
+}
+@container (max-width: 1300px) {
+  .monthly-table tr > :is(th,td):nth-child(n) { padding-inline: 6px; font-size: 12px; }
+  .monthly-table .product img { width: 32px; height: 32px; }
+  .monthly-table .product .link { font-size: 13px; }
+  .monthly-table td :is(input,select)[data-field] { font-size: 12px; padding-inline: 5px; }
+}
+@container (max-width: 1020px) {
+  .monthly-table table { min-width: 790px; }
+  .monthly-table .product { flex-direction: column; align-items: flex-start; }
+  .monthly-table .product img { width: 28px; height: 28px; }
+  .monthly-table td:nth-child(n+10) { flex-direction: column; align-items: flex-start; justify-content: center; }
+  .monthly-table .badge { padding-inline: 3px; gap: 3px; }
+}
+
+/* Confirmation progress adds two decisions and a detail action to the selection columns. */
+.progress-table table {
+  --check: 124px;
+  --action-width: 76px;
+  --actions: calc(2 * var(--check) + var(--action-width));
+}
+.progress-table tr > th:first-child { width: calc(var(--text-width) * .235); }
+.progress-table tr > th:nth-child(2) { width: calc(var(--text-width) * .17); }
+.progress-table tr > th:is(:nth-child(10), :nth-child(11)) { width: var(--check); text-align: center; }
+.progress-table tr > th:last-child { width: var(--action-width); text-align: center; }
+.progress-table tr > .progress-actions { text-align: center; }
+.progress-table .progress-actions > * { display: block; margin-inline: auto; white-space: nowrap; }
+.progress-table .check-label { display: none; }
+.progress-table tr > td.progress-check { text-align: center; }
+.pending-check, .confirmed-check { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pending-check .check-link, .confirmed-check .check-name { max-width: 100%; overflow-wrap: anywhere; }
+.progress-check small { font-size: 12px; margin-inline: auto; }
+@container (min-width: 1180px) and (max-width: 1450px) {
+  .tier-table table { --cell-pad: 5px; --qty: 94px; --price: 116px; --amount: 97px; }
+  .progress-table table { --check: 112px; --action-width: 70px; }
+  .tier-table .product img { width: 34px; height: 34px; }
+  .tier-table .product .link[data-act=inspect], .tier-table .subtotal { font-size: 13px; }
+  .tier-table .tier-prices > div { font-size: 12px; gap: 4px; }
+  .tier-table .tier-shipping label { gap: 3px; }
+}
+/* Move the metadata below the gift when the full row would be too narrow. */
+@container (max-width: 1179px) {
+  .tier-table table, .tier-table thead, .tier-table tbody { display: block; }
+  .tier-table thead { position: sticky; top: 0; z-index: 3; }
+  .tier-table tr {
+    display: grid;
+    grid-template-columns: 2.35fr 1.75fr 1.5fr minmax(65px, 1.05fr) 2.2fr var(--qty) var(--price) var(--amount) 1.15fr;
+  }
+  .tier-table tr > :is(th,td):nth-child(n) { width: auto; min-width: 0; align-content: center; }
+  .tier-table tr > th:nth-child(n+10) { display: none; }
+  .tier-table tr > td:nth-child(-n+9) { border-bottom: 0; }
+  .tier-table tr > td:nth-child(n+10) { background: #f8fafc; padding-block: 7px; }
+  .detail-table tr > .record-time {
+    grid-column: span 4;
+    padding-left: 14px;
+    white-space: nowrap;
+  }
+  .detail-table tr > .record-time:last-child { grid-column: span 5; }
+  .detail-table .record-time::before { content: attr(data-label); margin-right: 10px; color: var(--muted); }
+  .detail-table .record-time time span { display: inline; }
+  .detail-table .col-act { display: flex; justify-content: flex-end; padding-right: 14px; }
+  .progress-table .progress-check {
+    grid-column: span 4; display: flex; align-items: center; gap: 10px;
+  }
+  .progress-table tr > .progress-check:nth-child(10) { padding-left: 14px; }
+  .progress-table .check-label { display: inline; white-space: nowrap; font-size: 12px; color: var(--muted); }
+  .progress-table .progress-check > div { min-width: 0; }
+  .progress-table .progress-check :is(small,.check-link) { margin: 0; }
+  .progress-table tr > .progress-check:nth-child(11) { grid-column: span 3; }
+  .progress-table .progress-actions { grid-column: span 2; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-right: 14px; }
+  .progress-table .progress-actions > * { margin: 0; }
 }
