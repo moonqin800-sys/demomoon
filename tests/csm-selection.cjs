@@ -468,13 +468,15 @@ console.log('PASS activity query and approved workbook scope');
   assert.deepEqual(amount.submissions.brand, { ...D.operator, at: sent });
   assert.deepEqual(amount.submissions.sf, separate.submissions.sf);
   const material = change(l => { l.material = '000123'; });
-  assert.deepEqual(material.checks.brand, separate.checks.brand);
+  assert.equal(material.checks.brand, undefined);
   assert.equal(material.checks.sf, undefined);
   assert.equal(material.submissions.sf.at, sent);
-  assert.deepEqual(material.submissions.brand, separate.submissions.brand);
-  const note = change(l => { l.memo = '内部备注'; });
-  assert.deepEqual(note.checks, separate.checks);
-  assert.deepEqual(note.submissions, separate.submissions);
+  assert.equal(material.submissions.brand.at, sent);
+  const note = change(l => { l.memo = '请核对包装'; });
+  assert.equal(note.checks.brand, undefined);
+  assert.equal(note.submissions.brand.at, sent);
+  assert.deepEqual(note.checks.sf, separate.checks.sf);
+  assert.deepEqual(note.submissions.sf, separate.submissions.sf);
   const reverted = change((l, plan) => {
     l.qty = '25';
     D.clearChanged(plan, l);
@@ -512,4 +514,57 @@ console.log('PASS activity query and approved workbook scope');
   assert.equal(empty.status, '草稿');
   assert.equal(D.tasks(empty).length, 0);
   console.log('PASS next month, revision scopes, submissions, communication, removing pending and all gifts');
+}
+
+// The same gift in another tier retains its decision. The activity qualifies
+// for export again only after the changed line has been confirmed.
+{
+  const original = D.clone(approved);
+  const at = '2027-01-03 10:25';
+  const [line, sibling] = D.lines(original);
+  assert.equal(line.gift.id, sibling.gift.id);
+  assert.ok(D.exportable(original));
+  for (const patch of [
+    { memo: '请核实包装尺寸' }, { alias: '随行礼' }, { qty: '88' }, { shipper: '发货商A' },
+    { material: '000001' }, { productBrands: ['皇家'] }, { stages: ['3段'] },
+  ]) {
+    const draft = D.clone(original);
+    const target = draft.lines[line.id];
+    Object.assign(target, patch);
+    assert.ok(D.hasSelectionChanges(draft, original));
+    assert.ok(D.reviewChanged(draft, original, target));
+    assert.equal(D.exportable(draft), false);
+    D.revise(draft, original, at);
+    D.stampLineChanges(draft, original, at);
+    assert.equal(draft.status, '确认中');
+    assert.equal(D.checkStatus(draft, target, 'brand'), '待确认');
+    assert.equal(D.submission(draft, target, 'brand').at, at);
+    assert.equal(target.updatedAt, at);
+    assert.deepEqual(draft.lines[sibling.id], sibling);
+    assert.equal(D.exportable(draft), false);
+    D.decide(draft, target, true);
+    D.refreshStatus(draft);
+    assert.ok(D.exportable(draft));
+  }
+  const reverted = D.clone(original);
+  reverted.lines[line.id].qty = String(line.qty);
+  assert.equal(D.hasSelectionChanges(reverted, original), false);
+  D.revise(reverted, original);
+  assert.deepEqual(reverted, original);
+  const invalid = D.clone(original);
+  invalid.tiers = [];
+  assert.throws(() => D.revise(invalid, original), /已有赠品/);
+  assert.throws(() => D.revise({ ...original, status: '确认中' }, original), /状态已变化/);
+
+  // Migrate a v2.92 approval only when it was valid before upgrading.
+  const old = JSON.parse(D.serialize({seq: 10, plans:[original]}));
+  old.schema = 5;
+  for (const l of D.lines(old.plans[0])) l.checks.brand.sig = D.signature(old.plans[0], l, 'brand', true);
+  store.set(D.key, JSON.stringify(old));
+  assert.ok(D.exportable(D.load().plans[0]));
+  old.plans[0].lines[line.id].qty++;
+  store.set(D.key, JSON.stringify(old));
+  assert.equal(D.exportable(D.load().plans[0]), false);
+  store.delete(D.key);
+  console.log('PASS completed activity resubmission, isolated approvals, undo, export and legacy signatures');
 }

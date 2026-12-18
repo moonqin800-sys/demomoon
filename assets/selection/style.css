@@ -2088,6 +2088,7 @@ dialog.brand-confirm {
   line-height: 1.6;
 }
 .brand-confirm .confirm-scope svg { margin-top: 2px; color: var(--blue); }
+.brand-confirm .revision-summary span { min-width: 0; overflow-wrap: anywhere; }
 .brand-confirm input[readonly] { background: #f4f7fa; color: #50647d; }
 @media (max-width: 1300px) {
   .report-grid { grid-template-columns: minmax(145px, 1fr) 1.4fr 1fr 1.15fr; }
