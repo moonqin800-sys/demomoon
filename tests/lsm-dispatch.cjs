@@ -18,13 +18,48 @@ for (const shipper of ['美泰', '中信', '好孩子', 'Hape']) {
 assert(!allowed(demo({ shipper: '睿思' }), db));
 assert(!allowed(demo({ code: 'NEW' }), db));
 assert(!allowed(demo({ code: db.white.at(-1).code }), db));
-for (const kind of ['gift', 'material', 'activity']) {
-  db.black.push({ kind, code: first.code, enabled: true, gift: first.gift, material: first.material });
+// Blacklist keys apply across all eligible activities. Kits also check component materials.
+const { validate, migrateV1, kinds } = global.LsmCore;
+assert.deepEqual(Object.keys(kinds).sort(), ['gift', 'material']);
+assert(db.black.every((r) => !('code' in r) && !('name' in r) && r.kind in kinds));
+for (const kind of ['gift', 'material']) {
+  const rule = { id: 'added', kind, enabled: true, [kind]: first[kind].toLowerCase() };
+  assert.equal(validate(rule, db.black), '');
+  db.black.push(rule);
   assert(!allowed(first, db));
-  assert(allowed(demo({ code: kit.code }), db));
-  if (kind !== 'activity') assert(allowed(demo({ gift: 'NEW', material: 'NEW' }), db));
+  assert(!allowed(demo({ code: kit.code }), db));
+  assert(allowed(demo({ [kind]: 'NEW' }), db));
+  assert.equal(allowed(kit, db), kind === 'gift');
+  assert.throws(() => start(db, [first.id], true), /无可提交/);
+  assert.equal(validate(rule, db.black), '');
+  assert.match(validate({ ...rule, id: 'duplicate', [kind]: first[kind] }, db.black), /已存在/);
+  rule.enabled = false;
+  assert(allowed(first, db) && allowed(kit, db));
   db.black.pop();
 }
+assert.match(validate({ kind: 'activity', code: 'B1', name: '测试' }, []), /请选择/);
+assert.match(validate({ code: 'B1' }, []), /活动代码和名称/);
+assert.match(validate({ code: first.code, name: first.name }, db.white), /已存在/);
+assert.equal(query(db, 'black', { gift: '折叠' }).length, 1);
+assert.equal(query(db, 'black', { material: 'sf006', enabled: '启用' }).length, 1);
+const old = {
+  ...seed(),
+  version: 1,
+  black: [
+    { id: 'a', code: 'A', name: '旧名单', kind: 'activity', enabled: true },
+    { id: 'b', code: 'B', name: '旧名单', kind: 'gift', gift: first.gift, enabled: true },
+    { id: 'c', code: 'C', kind: 'gift', gift: first.gift.toLowerCase(), enabled: false },
+    { id: 'd', code: 'D', kind: 'material', material: first.material, enabled: true },
+  ],
+};
+const migrated = migrateV1(old);
+assert.equal(migrated.version, 2);
+assert.equal(migrated.black.length, 2);
+assert(migrated.black.every((r) => !r.enabled && r.review && !('code' in r) && !('name' in r)));
+assert.deepEqual(migrated.orders, old.orders);
+assert.deepEqual(migrated.white, old.white);
+assert.equal(old.black.length, 4);
+assert(allowed(first, migrated));
 // One component is shared with a standalone gift. Do not partially consume the 3-unit order.
 const stock = { 'Sales-SMKT|SF001': 2, 'Sales-SMKT|SF002': 2 };
 const small = demo({ id: 'last', qty: 1, filled: '9999' });
@@ -36,6 +71,22 @@ assert.equal(p.gaps[0].gap, 3);
 assert.equal(stock['Sales-SMKT|SF001'], 2);
 assert.deepEqual(allocate([kit], { 'Sales-SMKT|SF001': 3 }).unknown, [kit]);
 assert.deepEqual(allocate([kit], { ...stock, 'Sales-SMKT|SF002': 1 }).short, [kit]);
+// Both activities see the same shared stock. Individual orders see their FIFO balances.
+{
+  const next = demo({ id: 'next', code: kit.code, qty: 1, filled: '9998' });
+  const orders = [first, next, small];
+  const { groups, plan } = global.LsmCore.dispatchQuery({
+    ...db, orders, stock: { 'Sales-SMKT|SF001': 4 },
+  });
+  assert.deepEqual(groups.map((g) => g.available), [4, 4]);
+  assert.deepEqual(orders.map((o) => plan.allocations.get(o.id).available), [4, 1, 0]);
+  assert.equal(groups[0].labels.get('库存不足'), 1);
+  const kitStock = (stock) =>
+    global.LsmCore.dispatchQuery({ ...db, orders: [kit], stock }).groups[0].available;
+  assert.equal(kitStock(stock), 1);
+  assert.equal(kitStock({ ...stock, 'Sales-SMKT|SF002': 1 }), 0);
+  assert.equal(kitStock({}), null);
+}
 const failed = demo({ simulateFailure: true });
 const copy = { ...db, orders: [failed], stock: { ...db.stock }, history: [] };
 start(copy, [first.id, first.id], false, 10);
@@ -61,27 +112,34 @@ assert.equal(
   result.success,
 );
 assert.throws(() => start(db, batch.ids, true, 1400));
-const item = {
-  活动代码: 'B1',
-  活动名称: '测试',
-  禁发类型: '物料禁发',
-  物料号: 'P001',
-  禁发原因: '待核实',
-};
+const item = { 禁发类型: '物料禁发', 物料号: 'P001', 禁发原因: '待核实' };
 const checks = importRows(
   [
     item,
-    item,
+    { ...item, 物料号: ' p001 ' },
     { ...item, 禁发类型: '' },
-    { ...item, 活动代码: 'B2', 禁发原因: '' },
-    { ...item, 活动代码: 'B3', 禁发原因: '双重地址' },
+    { ...item, 物料号: 'P002', 禁发原因: '' },
+    { ...item, 物料号: 'P003', 禁发原因: '双重地址' },
+    { 禁发类型: '赠品禁发', 赠品编号: 'sw_sf_cup', 禁发原因: '暂停发货' },
+    { ...item, 禁发类型: '赠品禁发' },
+    { ...item, 物料号: '' },
+    { ...item, 活动代码: 'B1', 活动名称: '测试' },
+    { 禁发类型: '活动禁发' },
+    { ...item, 赠品编号: 'G1' },
+    { ...item, 物料号: 'SF006' },
+    { ...item, 物料号: 'P004', 状态: '停用' },
   ],
-  [],
+  db.black,
 );
-assert(checks[0].rule.enabled && checks[1].error && checks[2].error);
-assert(checks.slice(3).every((r) => r.rule.review && !r.rule.enabled));
+assert(!checks[0].error && checks[0].rule.enabled);
+assert(checks.slice(3, 5).every((r) => !r.error && r.rule.review && !r.rule.enabled));
+assert(!checks[5].error && checks[5].rule.enabled);
+assert.equal(checks[5].rule.giftName, first.giftName);
+assert(checks.every(({ rule }) => !('code' in rule) && !('name' in rule)));
+for (const i of [1, 2, 6, 7, 8, 9, 10, 11]) assert(checks[i].error);
+assert(!checks[12].error && !checks[12].rule.enabled);
 console.log(
-  'PASS: logistics eligibility, scoped rules, FIFO, kit components, idempotency, rollback, daily summary and import',
+  'PASS: global material and gift rules, v1 migration, whitelist, FIFO, kits, rollback and imports',
 );
 
 // The daily scope is independent of the submitted filters and checkbox selection.
@@ -100,9 +158,24 @@ assert.equal(dispatchQuery(demoDb, { activity: '不存在' }).rows.length, 0);
 assert.equal(dispatchQuery(demoDb, { stock: '库存不足' }).rows.length, 9);
 assert.equal(dispatchQuery(demoDb, { stock: '库存未知' }).rows.length, 2);
 assert.equal(dispatchQuery(demoDb, { date: today }, true).rows.length, 3);
-const yesterday = { ...demoDb.orders[0], id: 'old', availableOn: '2020-01-01' };
+const yesterday = { ...demoDb.orders[0], id: 'old', availableOn: '2020-01-01', batch: '20200101_OLD' };
 demoDb.orders.push(yesterday);
 assert.equal(availableDay({ ...yesterday, availableOn: null, batch: '20261214_LSM' }), '2026-12-14');
+// The regular query spans dates. A different batch alone must not split a visible row.
+const selectedFilters = { activity: '皇家冬日', shipper: first.shipper, dept: first.dept };
+const fullQuery = dispatchQuery(demoDb, selectedFilters);
+const todayQuery = dispatchQuery(demoDb, { ...selectedFilters, date: today });
+assert.equal(dispatchQuery(demoDb).rows.length, 37);
+assert.equal(fullQuery.rows.length, 6);
+assert.equal(todayQuery.rows.length, 5);
+assert.deepEqual(fullQuery.rows.filter((o) => o !== yesterday), todayQuery.rows);
+assert.equal(fullQuery.groups.length, todayQuery.groups.length);
+const merged = fullQuery.groups.find((g) => g.orders.includes(yesterday));
+assert(merged.orders.includes(demoDb.orders[0]));
+assert.equal(merged.qty, merged.orders.reduce((total, o) => total + o.qty, 0));
+assert.deepEqual(dispatchQuery(demoDb, { batch: '20200101_OLD' }).rows, [yesterday]);
+assert.equal(dispatchQuery(demoDb, { ...selectedFilters, dept: 'Digital-CRM' }).rows.length, 0);
+assert.equal(dispatchQuery(demoDb, { ...selectedFilters, shipper: '宏沃' }).rows.length, 0);
 assert.equal(candidates(demoDb).length, 36);
 assert.deepEqual(dispatchQuery(demoDb, { date: '2020-01-01' }).rows, [yesterday]);
 const now = Date.parse(today + 'T09:12:00+08:00');
@@ -167,3 +240,26 @@ assert.equal(
 console.log(
   'PASS: daily scope, groups, selection, progress, reload, failure, preserved receipts and midnight split',
 );
+
+// Only explicit negative receipts count, using each receipt's Beijing date, not task completion.
+const { failureQuery } = global.LsmCore;
+const failDb = seed();
+failDb.orders = failDb.orders.slice(0, 2);
+for (const order of failDb.orders) order.simulateFailure = true;
+const failJob = start(failDb, failDb.orders.map((o) => o.id), false, before, { duration: 12000 });
+const nextDay = global.LsmData.day(new Date(before + 12000));
+assert.equal(failureQuery(failDb, today).length, 0);
+assert.equal(finish(failDb, before + 20000).failed.length, 2);
+assert.equal(failureQuery(failDb, today)[0].failedAt, today + ' 23:59:58');
+assert.equal(failureQuery(failDb, nextDay)[0].failedAt, nextDay + ' 00:00:04');
+assert.equal(failureQuery(failDb, today, { execution: failJob.id }).length, 1);
+assert.equal(failureQuery(failDb, nextDay, { execution: 'another-task' }).length, 0);
+assert.equal(candidates(failDb, '').length, 0);
+assert.equal(dispatchQuery(failDb, {}, true).rows.length, 0);
+assert.equal(failureQuery(pendingDb, today, { execution: holding.id }).length, 0);
+delete failDb.orders[0].failedAt;
+assert.equal(failureQuery(failDb, today)[0].failedAt, today + ' 23:59:58');
+failDb.history = [];
+assert.equal(failureQuery(failDb, today).length, 0);
+assert.equal(failureQuery(failDb, nextDay).length, 1);
+console.log('PASS: daily failures, midnight receipts, legacy timestamps, no re-dispatch and no unknowns');

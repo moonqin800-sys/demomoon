@@ -25,6 +25,8 @@
     ['ZP_MUM_40', '妈妈粉 400g', 'MUM400', '宏沃', 'Digital-CRM'],
     ['SW_SF_RUG', '野餐垫', 'SF004', '顺丰仓', 'Sales-SMKT'],
     ['SW_SF_SPOON', '辅食软勺', 'SF005', '顺丰仓', 'FrisoGo'],
+    ['SW_SF_BOX', '便携餐盒', 'SF006', '顺丰仓', 'Sales-SMKT'],
+    ['SW_SF_MAT', '折叠爬行垫', 'SF007', '顺丰仓', 'Sales-SMKT'],
   ].map(([code, name, material, shipper, dept]) => ({ code, name, material, shipper, dept }));
   const regions = [
     '上海市 / 上海市 / 徐汇区',
@@ -74,48 +76,20 @@
       ][i],
     }));
     const black = [
-      [0, 'gift', 1, '赠品更换中'],
-      [1, 'material', 4, '物料编码待复核'],
-      [6, 'activity', null, '由合作方安排配送'],
-      [11, 'activity', null, '活动已结束'],
-    ].map(([a, kind, g, note], i) => ({
+      ['material', 10, '包装破损，暂停出库', true],
+      ['gift', 11, '赠品更换中', true],
+      ['material', 4, '物料已完成复核', false],
+      ['gift', 1, '已恢复供货', false],
+    ].map(([kind, g, note, enabled], i) => ({
       ...initial,
       id: 'b' + i,
-      code: activities[a].code,
-      name: activities[a].name,
       kind,
       note,
+      enabled,
       gift: kind === 'gift' ? gifts[g].code : '',
       giftName: kind === 'gift' ? gifts[g].name : '',
       material: kind === 'material' ? gifts[g].material : '',
     }));
-    // Only review categories are retained from the historical workbook. No real codes or names.
-    const reviews = {
-      缺少备注: [
-        90, 91, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113,
-        114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132,
-      ],
-      历史地址异常: [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86],
-    };
-    for (let i = 1; i <= 173; i++) {
-      const review = Object.keys(reviews).find((k) => reviews[k].includes(i)) || '';
-      const suffix = String(i).padStart(3, '0');
-      black.push({
-        ...initial,
-        id: 'sample' + i,
-        sample: true,
-        kind: 'activity',
-        code: 'DEMO_HIS_' + suffix,
-        name: '历史活动 ' + suffix,
-        enabled: !review,
-        review,
-        gift: '',
-        giftName: '',
-        material: '',
-        note: review === '缺少备注' ? '' : review || '历史清单（脱敏）',
-        sourceBy: '历史清单',
-      });
-    }
     const orders = [];
     function add(a, g, extra = {}) {
       const i = orders.length,
@@ -187,15 +161,20 @@
               ),
             }
           : i === 7
-            ? { status: '下发失败', error: '发货商未受理，请在原物流管理入口处理' }
+            ? {
+                status: '下发失败',
+                execution: 'LSM' + batch + '01',
+                failedAt: time(new Date(Math.max(Date.parse(date + 'T00:00:00+08:00'), +now - 780000))),
+                error: '发货商未受理，请在原物流管理入口处理',
+              }
             : i === 15
               ? { simulateFailure: true }
               : {},
       );
     }
-    add(0, 1);
-    add(1, 4);
-    add(6, 0);
+    add(0, 10);
+    add(1, 11);
+    add(6, 10);
     add(8, 0);
     add(9, 5);
     add(10, 6);
@@ -207,7 +186,7 @@
       add(3, 1, { dept: 'Digital-CRM', shipper });
     for (const hold of ['已取消', '已拦截', '总部禁发', '暂停下发']) add(1, 5, { hold });
     return {
-      version: 1,
+      version: 2,
       revision: 0,
       white,
       black,
