@@ -14,20 +14,44 @@
     ['L_GIFT_27', '新春礼盒抽奖', '抽奖活动'],
     ['CR_SUM_26', '夏日亲子体验营', '会员活动'],
   ].map(([code, name, type]) => ({ code, name, type }));
+  // Same codes and display names as the supplier sheet in the import template.
+  const suppliers = [
+    ['GB', '好孩子'],
+    ['MT', '美泰'],
+    ['DL', '德龙'],
+    ['HF', '禾辅'],
+    ['HW', '宏沃'],
+    ['BC', 'BabyCare'],
+    ['ZX', '中信'],
+    ['ZK', '兆客'],
+    ['GL', '高乐'],
+    ['SF', '顺丰'],
+    ['SLR', '双立人'],
+    ['HP', 'Hape'],
+    ['RS', '睿思'],
+    ['FH', '凤凰'],
+    ['LKM', '聆可萌'],
+    ['XBX', '小白熊'],
+    ['Friso', 'Friso（中通仓）'],
+    ['LKLK', '乐扣乐扣'],
+  ].map(([code, name]) => ({ code, name }));
   const gifts = [
-    ['SW_SF_CUP', '儿童保温杯', 'SF001', '顺丰仓', 'Sales-SMKT'],
-    ['SW_GB_04', '儿童手推车', 'GB63918', '好孩子', 'Sales-Premium'],
-    ['SW_SF_SET', '亲子出游套组', 'SET012', '顺丰仓', 'Sales-SMKT'],
-    ['ZP_PRE_3', '皇家 3 段 400g', 'P4061_N', '宏沃', 'Sales-NU'],
-    ['SW_SF_BLK', '益智积木', 'SF002', '顺丰仓', 'Sales-SMKT'],
-    ['SW_SF_BAG', '便携收纳包', 'SF003', '顺丰仓', 'FrisoGo'],
-    ['SW_HAPE_01', '木质拼图', 'HP1208', 'Hape', 'Sales-SMKT'],
-    ['ZP_MUM_40', '妈妈粉 400g', 'MUM400', '宏沃', 'Digital-CRM'],
-    ['SW_SF_RUG', '野餐垫', 'SF004', '顺丰仓', 'Sales-SMKT'],
-    ['SW_SF_SPOON', '辅食软勺', 'SF005', '顺丰仓', 'FrisoGo'],
-    ['SW_SF_BOX', '便携餐盒', 'SF006', '顺丰仓', 'Sales-SMKT'],
-    ['SW_SF_MAT', '折叠爬行垫', 'SF007', '顺丰仓', 'Sales-SMKT'],
-  ].map(([code, name, material, shipper, dept]) => ({ code, name, material, shipper, dept }));
+    ['SW_SF_CUP', '儿童保温杯', 'SF001', '顺丰仓', 'Sales-SMKT', 'LKLK'],
+    ['SW_GB_04', '儿童手推车', 'GB63918', '好孩子', 'Sales-Premium', 'GB'],
+    ['SW_SF_SET', '亲子出游套组', 'SET012', '顺丰仓', 'Sales-SMKT', 'BC'],
+    ['ZP_PRE_3', '皇家 3 段 400g', 'P4061_N', '宏沃', 'Sales-NU', 'HW'],
+    ['SW_SF_BLK', '益智积木', 'SF002', '顺丰仓', 'Sales-SMKT', 'HP'],
+    ['SW_SF_BAG', '便携收纳包', 'SF003', '顺丰仓', 'FrisoGo', 'BC'],
+    ['SW_HAPE_01', '木质拼图', 'HP1208', 'Hape', 'Sales-SMKT', 'HP'],
+    ['ZP_MUM_40', '妈妈粉 400g', 'MUM400', '宏沃', 'Digital-CRM', 'HW'],
+    ['SW_SF_RUG', '野餐垫', 'SF004', '顺丰仓', 'Sales-SMKT', 'BC'],
+    ['SW_SF_SPOON', '辅食软勺', 'SF005', '顺丰仓', 'FrisoGo', 'BC'],
+    ['SW_SF_BOX', '便携餐盒', 'SF006', '顺丰仓', 'Sales-SMKT', 'LKLK'],
+    ['SW_SF_MAT', '折叠爬行垫', 'SF007', '顺丰仓', 'Sales-SMKT', 'GB'],
+  ].map(([code, name, material, shipper, dept, supplierCode]) => {
+    const supplier = suppliers.find((s) => s.code === supplierCode);
+    return { code, name, material, shipper, dept, supplierCode, supplierName: supplier.name };
+  });
   const regions = [
     '上海市 / 上海市 / 徐汇区',
     '江苏省 / 南京市 / 鼓楼区',
@@ -76,19 +100,23 @@
       ][i],
     }));
     const black = [
-      ['material', 10, '包装破损，暂停出库', true],
-      ['gift', 11, '赠品更换中', true],
-      ['material', 4, '物料已完成复核', false],
-      ['gift', 1, '已恢复供货', false],
-    ].map(([kind, g, note, enabled], i) => ({
+      [0, 10, '包装破损，暂停出库', true],
+      [1, 11, '赠品更换中', true],
+      [6, 10, '包装破损，暂停出库', true],
+      [5, 4, '赠品已完成复核', false],
+      [3, 1, '已恢复供货', false],
+    ].map(([a, g, note, enabled], i) => ({
       ...initial,
       id: 'b' + i,
-      kind,
+      code: activities[a].code,
+      name: activities[a].name,
+      supplierCode: gifts[g].supplierCode,
+      supplierName: gifts[g].supplierName,
+      material: gifts[g].material,
+      gift: gifts[g].code,
+      giftName: gifts[g].name,
       note,
       enabled,
-      gift: kind === 'gift' ? gifts[g].code : '',
-      giftName: kind === 'gift' ? gifts[g].name : '',
-      material: kind === 'material' ? gifts[g].material : '',
     }));
     const orders = [];
     function add(a, g, extra = {}) {
@@ -104,6 +132,8 @@
         batch: batch + ['_SYS', '_SYS', '_LSM'][i % 3],
         gift: item.code,
         giftName: item.name,
+        supplierCode: item.supplierCode,
+        supplierName: item.supplierName,
         material: item.material,
         shipper: item.shipper,
         dept: item.dept,
@@ -186,7 +216,7 @@
       add(3, 1, { dept: 'Digital-CRM', shipper });
     for (const hold of ['已取消', '已拦截', '总部禁发', '暂停下发']) add(1, 5, { hold });
     return {
-      version: 2,
+      version: 4,
       revision: 0,
       white,
       black,
@@ -196,5 +226,5 @@
       history: [],
     };
   }
-  root.LsmData = { activities, gifts, regions, seed, time, day };
+  root.LsmData = { activities, suppliers, gifts, regions, seed, time, day };
 })(globalThis);

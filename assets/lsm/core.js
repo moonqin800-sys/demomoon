@@ -6,18 +6,50 @@
       .trim()
       .toLowerCase();
   const same = (a, b) => norm(a) === norm(b);
-  const kinds = { material: '物料禁发', gift: '赠品禁发' };
-  const unique = (r) =>
-    JSON.stringify([r.kind || 'white', norm(r.kind ? r[r.kind] : r.code)]);
-  // Preserve the v1 store. Never expand a previously scoped rule without a review.
-  function migrateV1(saved) {
+  const unique = (r) => JSON.stringify([r.code, r.supplierCode, r.material, r.gift].map(norm));
+  const previousCodes = { GYS001: 'LKLK', GYS002: 'GB', GYS003: 'BC', GYS004: 'HW', GYS005: 'HP' };
+  // Preserve the old store. Only convert legacy bans for known combinations in existing orders.
+  function migrateLegacy(saved) {
+    const orders = saved.orders.map((o) => {
+      const gift = root.LsmData.gifts.find((g) => same(g.code, o.gift));
+      const supplierCode = previousCodes[o.supplierCode] || o.supplierCode || gift?.supplierCode;
+      return { ...o, supplierCode, supplierName: o.supplierName || gift?.supplierName };
+    });
+    if (saved.version === 3) {
+      // v3 did not store the gift's material, even for rules created before an order existed.
+      const black = saved.black.map((r) => {
+        const supplierCode = previousCodes[r.supplierCode] || r.supplierCode;
+        const gift = root.LsmData.gifts.find((g) => same(g.code, r.gift) && same(g.supplierCode, supplierCode));
+        if (!gift || !r.code)
+          return { ...r, supplierCode, enabled: false, review: '旧版规则' };
+        return { ...r, supplierCode, supplierName: gift.supplierName, material: gift.material };
+      });
+      return { ...saved, version: 4, revision: 0, orders, black };
+    }
     const rules = new Map();
     for (const r of saved.black) {
-      if (!Object.hasOwn(kinds, r.kind) || !norm(r[r.kind]) || rules.has(unique(r))) continue;
-      const { code, name, ...rule } = r;
-      rules.set(unique(r), { ...rule, enabled: false, review: '旧版规则' });
+      const matches = orders.filter((o) => o.code && o.supplierCode && o.material && o.gift &&
+        (!r.code || same(r.code, o.code)) &&
+        ((r.kind === 'gift' && same(r.gift, o.gift)) ||
+          (r.kind === 'material' && norm(r.material) &&
+            (same(r.material, o.material) || o.parts?.some(([m]) => same(m, r.material))))));
+      if (!matches.length) {
+        rules.set('legacy-' + r.id, {
+          ...r, enabled: false, review: '旧版规则', legacy: r.material || r.gift || r.code,
+        });
+        continue;
+      }
+      for (const o of matches) {
+        const key = unique(o);
+        if (rules.has(key) && (rules.get(key).enabled || !r.enabled)) continue;
+        rules.set(key, {
+          ...r, id: r.id + '-' + o.id, code: o.code, name: o.name,
+          supplierCode: o.supplierCode, supplierName: o.supplierName,
+          gift: o.gift, giftName: o.giftName, material: o.material,
+        });
+      }
     }
-    return { ...saved, version: 2, revision: 0, black: [...rules.values()] };
+    return { ...saved, version: 4, revision: 0, orders, black: [...rules.values()] };
   }
   const batchValues = (s) => [
     ...new Set(
@@ -34,12 +66,10 @@
       return false;
     return (
       db.white.some((r) => r.enabled && same(r.code, order.code)) &&
-      !db.black.some(
-        (r) =>
-          r.enabled &&
-          ((r.kind === 'gift' && same(order.gift, r.gift)) ||
-            (r.kind === 'material' &&
-              (same(order.material, r.material) || order.parts?.some(([m]) => same(m, r.material))))),
+      !db.black.some((r) =>
+        r.enabled && r.code && r.supplierCode && r.material && r.gift &&
+        same(order.code, r.code) && same(order.supplierCode, r.supplierCode) &&
+        same(order.material, r.material) && same(order.gift, r.gift),
       )
     );
   }
@@ -47,7 +77,8 @@
     const contains = (v, k) => !f[k] || norm(v).includes(norm(f[k]));
     const oneOf = (v, k) => !f[k] || batchValues(f[k]).includes(v);
     return (
-      contains(`${r.code} ${r.name}`, 'activity') &&
+      contains(`${r.code || ''} ${r.name || ''}`, 'activity') &&
+      contains(`${r.supplierCode || ''} ${r.supplierName || ''}`, 'supplier') &&
       contains(`${r.gift || ''} ${r.giftName || ''}`, 'gift') &&
       contains(r.material, 'material') &&
       contains(r.batch, 'batch') &&
@@ -58,7 +89,7 @@
       oneOf(r.id, 'logistics') &&
       (!f.register || r.register === f.register) &&
       (!f.region || r.region.startsWith(f.region)) &&
-      ['kind', 'type', 'status'].every((k) => !f[k] || f[k] === r[k]) &&
+      ['type', 'status'].every((k) => !f[k] || f[k] === r[k]) &&
       (!f.enabled || f.enabled === (r.enabled ? '启用' : '停用')) &&
       (!f.review || (f.review === '待复核' ? !!r.review : r.review === f.review))
     );
@@ -317,52 +348,52 @@
     return [...groups.values()];
   }
   function validate(rule, list) {
-    if ('kind' in rule) {
-      if (!Object.hasOwn(kinds, rule.kind)) return '请选择物料禁发或赠品禁发';
-      if (rule.kind === 'gift' && !norm(rule.gift)) return '请填写赠品编号';
-      if (rule.kind === 'material' && !norm(rule.material)) return '请填写物料号';
-    } else if (!norm(rule.code) || !norm(rule.name)) return '请填写活动代码和名称';
+    if (!norm(rule.code) || !norm(rule.name)) return '请填写活动代码和名称';
+    if ('gift' in rule || 'supplierCode' in rule) {
+      if (!norm(rule.supplierCode) || !norm(rule.supplierName)) return '请选择供应商';
+      if (!norm(rule.material)) return '请填写物料号';
+      if (!norm(rule.gift) || !norm(rule.giftName)) return '请选择赠品';
+      const items = root.LsmData.gifts.filter((g) =>
+        same(g.code, rule.gift) && same(g.supplierCode, rule.supplierCode));
+      if (!items.length) return '供应商与赠品不匹配';
+      if (!items.some((g) => same(g.material, rule.material))) return '物料号与赠品编号不匹配';
+    }
     if (list.some((r) => (!rule.id || r.id !== rule.id) && unique(r) === unique(rule)))
       return '该规则已存在，请勿重复添加';
     return '';
   }
-  function importRows(records, existing) {
+  function importRows(records, existing, activities = root.LsmData.activities) {
     const keys = new Set(existing.map(unique));
     return records.map((r, i) => {
-      const text = (...labels) =>
-        String(labels.map((k) => r[k]).find((x) => x != null && x !== '') ?? '').trim();
-      const label = text('禁发类型', '类型');
-      const kind = Object.keys(kinds).find((k) => [kinds[k], kinds[k].slice(0, 2)].includes(label));
-      const gift = text('赠品编码', '赠品编号', '赠品代码');
-      const material = text('物料号', '物料编码');
-      const item = kind === 'gift' && root.LsmData.gifts.find((g) => same(g.code, gift));
-      const note = text('禁发原因', '备注', '原因');
+      const text = (k) => String(r[k] ?? '').trim();
+      const note = text('禁发原因');
       const review = !note
-        ? '缺少备注'
-        : /双重地址|创建失败|地址错误|地址异常/.test(note)
-          ? '历史地址异常'
-          : '';
-      const rule = {
-        kind,
-        gift: kind === 'gift' ? item?.code || gift : '',
-        giftName: kind === 'gift' ? item?.name || text('赠品名称') : '',
-        material: kind === 'material' ? material : '',
-        note,
-        sourceBy: text('原添加人', '添加人', '操作人'),
-        review,
-        enabled: !review && !['停用', '已停用', '禁用'].includes(text('状态', '启用状态')),
-      };
-      let error = validate(rule, []);
-      if (text('活动代码', '活动编码', '活动名称', '唯都不发货活动', '活动名'))
-        error = '含旧版范围，请按新版模板重新填写';
-      else if (gift && material) error = '物料号和赠品编号请分行填写';
+        ? '缺少禁发原因'
+        : /双重地址|创建失败|地址错误|地址异常/.test(note) ? '历史地址异常' : '';
+      const rule = { material: text('物料号'), note, review, enabled: !review };
+      let error = '';
+      for (const [items, code, name, codeLabel] of [
+        [activities, 'code', 'name', '活动代码'],
+        [root.LsmData.suppliers, 'supplierCode', 'supplierName', '供应商代码'],
+        [root.LsmData.gifts, 'gift', 'giftName', '赠品编号'],
+      ]) {
+        const value = text(codeLabel);
+        const item = items.find((x) => same(x.code, value));
+        rule[code] = item?.code || value;
+        rule[name] = item?.name || '';
+        if (!value) error ||= '缺少' + codeLabel;
+        else if (!item) error ||= codeLabel + '不存在';
+      }
+      if (!rule.material) error ||= '缺少物料号';
+      error ||= validate(rule, []);
+      if (!error) rule.material = root.LsmData.gifts.find((g) => same(g.material, rule.material)).material;
       if (!error && keys.has(unique(rule))) error = '重复规则';
       if (!error) keys.add(unique(rule));
       return { line: r._line || i + 2, rule, error };
     });
   }
   root.LsmCore = {
-    migrateV1,
+    migrateLegacy,
     allowed,
     query,
     availableDay,
@@ -379,7 +410,6 @@
     importRows,
     summary,
     batchValues,
-    kinds,
     sum,
     norm,
     same,

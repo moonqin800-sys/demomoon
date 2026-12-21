@@ -44,7 +44,7 @@
     );
     sheets.forEach(({ columns, items }, index) => {
       const rows = [columns.map((c) => c[1]), ...items.map((o) => columns.map((c) => o[c[0]] ?? ''))];
-      const widths = columns.map(([key], i) => {
+      const widths = columns.map((_, i) => {
         const w = rows.reduce(
           (n, r) => Math.max(n, String(r[i]).replace(/[^\x00-\xff]/g, 'xx').length + 4),
           14,
@@ -174,11 +174,9 @@
       result.push(rec);
     }
     const columns = Object.values(headers || {});
-    if (
-      !columns.some((h) => ['禁发类型', '类型'].includes(h)) ||
-      !columns.some((h) => ['物料号', '物料编码', '赠品编号', '赠品编码', '赠品代码'].includes(h))
-    )
-      throw Error('请使用新版模板。首张工作表需要“禁发类型”列，以及“物料号”或“赠品编号”列。');
+    const required = ['活动代码', '供应商代码', '物料号', '赠品编号', '禁发原因'];
+    if (columns.length !== required.length || required.some((name) => !columns.includes(name)))
+      throw Error('请使用活动赠品黑名单导入模板，保留活动代码、供应商代码、物料号、赠品编号和禁发原因五列。');
     if (!result.length) throw Error('没有可导入的数据行。');
     return result;
   }

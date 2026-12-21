@@ -18,48 +18,78 @@ for (const shipper of ['美泰', '中信', '好孩子', 'Hape']) {
 assert(!allowed(demo({ shipper: '睿思' }), db));
 assert(!allowed(demo({ code: 'NEW' }), db));
 assert(!allowed(demo({ code: db.white.at(-1).code }), db));
-// Blacklist keys apply across all eligible activities. Kits also check component materials.
-const { validate, migrateV1, kinds } = global.LsmCore;
-assert.deepEqual(Object.keys(kinds).sort(), ['gift', 'material']);
-assert(db.black.every((r) => !('code' in r) && !('name' in r) && r.kind in kinds));
-for (const kind of ['gift', 'material']) {
-  const rule = { id: 'added', kind, enabled: true, [kind]: first[kind].toLowerCase() };
-  assert.equal(validate(rule, db.black), '');
-  db.black.push(rule);
-  assert(!allowed(first, db));
-  assert(!allowed(demo({ code: kit.code }), db));
-  assert(allowed(demo({ [kind]: 'NEW' }), db));
-  assert.equal(allowed(kit, db), kind === 'gift');
-  assert.throws(() => start(db, [first.id], true), /无可提交/);
-  assert.equal(validate(rule, db.black), '');
-  assert.match(validate({ ...rule, id: 'duplicate', [kind]: first[kind] }, db.black), /已存在/);
-  rule.enabled = false;
-  assert(allowed(first, db) && allowed(kit, db));
-  db.black.pop();
-}
-assert.match(validate({ kind: 'activity', code: 'B1', name: '测试' }, []), /请选择/);
+// The material is part of the activity/supplier/gift key. Shipping and stock remain independent.
+const { validate, migrateLegacy } = global.LsmCore;
+const rule = {
+  id: 'added', enabled: true, code: first.code.toLowerCase(), name: first.name,
+  supplierCode: first.supplierCode.toLowerCase(), supplierName: first.supplierName,
+  material: first.material.toLowerCase(),
+  gift: first.gift.toLowerCase(), giftName: first.giftName, note: '下架',
+};
+assert.equal(validate(rule, db.black), '');
+db.black.push(rule);
+assert(!allowed(first, db));
+assert(!allowed(demo({ shipper: '顺丰' }), db));
+assert(allowed(demo({ code: kit.code }), db));
+assert(allowed(demo({ supplierCode: 'OTHER' }), db));
+assert(allowed(demo({ material: 'OTHER' }), db));
+assert(allowed(demo({ gift: 'NEW' }), db));
+assert(allowed(kit, db));
+assert.throws(() => start(db, [first.id], true), /无可提交/);
+assert.equal(validate(rule, db.black), '');
+assert.match(validate({ ...rule, id: 'duplicate', gift: first.gift }, db.black), /已存在/);
+assert.match(validate({ ...rule, supplierCode: '' }, []), /供应商/);
+assert.match(validate({ ...rule, material: '' }, []), /物料号/);
+assert.match(validate({ ...rule, gift: '' }, []), /赠品/);
+rule.enabled = false;
+assert(allowed(first, db));
+db.black.pop();
 assert.match(validate({ code: 'B1' }, []), /活动代码和名称/);
 assert.match(validate({ code: first.code, name: first.name }, db.white), /已存在/);
 assert.equal(query(db, 'black', { gift: '折叠' }).length, 1);
-assert.equal(query(db, 'black', { material: 'sf006', enabled: '启用' }).length, 1);
+assert.equal(query(db, 'black', { supplier: 'lklk', enabled: '启用' }).length, 2);
+assert.equal(query(db, 'black', { material: 'sf006' }).length, 2);
+assert.equal(query(db, 'black', { material: 'SF007', supplier: 'GB' }).length, 1);
+assert.equal(global.LsmData.suppliers.length, 18);
+assert.equal(global.LsmData.suppliers.find((s) => s.code === 'Friso').name, 'Friso（中通仓）');
+assert.equal(query(db, 'black', { activity: '皇家冬日', supplier: '乐扣' }).length, 1);
 const old = {
-  ...seed(),
-  version: 1,
+  ...seed(), version: 2,
+  orders: db.orders.map(({ supplierCode, supplierName, ...o }) => o),
   black: [
-    { id: 'a', code: 'A', name: '旧名单', kind: 'activity', enabled: true },
-    { id: 'b', code: 'B', name: '旧名单', kind: 'gift', gift: first.gift, enabled: true },
-    { id: 'c', code: 'C', kind: 'gift', gift: first.gift.toLowerCase(), enabled: false },
-    { id: 'd', code: 'D', kind: 'material', material: first.material, enabled: true },
+    { id: 'a', kind: 'material', material: 'SF001', enabled: true, note: '暂停出库' },
+    { id: 'b', kind: 'gift', gift: first.gift, enabled: false },
+    { id: 'c', kind: 'gift', gift: 'unknown', enabled: true },
   ],
 };
-const migrated = migrateV1(old);
-assert.equal(migrated.version, 2);
-assert.equal(migrated.black.length, 2);
-assert(migrated.black.every((r) => !r.enabled && r.review && !('code' in r) && !('name' in r)));
-assert.deepEqual(migrated.orders, old.orders);
+const migrated = migrateLegacy(old);
+assert.equal(migrated.version, 4);
+assert.equal(migrated.orders[0].supplierCode, first.supplierCode);
+assert(!allowed(first, migrated));
+assert(!allowed(kit, migrated));
+assert(allowed(demo({ code: db.white[5].code }), migrated));
 assert.deepEqual(migrated.white, old.white);
-assert.equal(old.black.length, 4);
-assert(allowed(first, migrated));
+assert.equal(old.black.length, 3);
+assert.equal(old.orders[0].supplierCode, undefined);
+assert(migrated.black.some((r) => !r.enabled && r.legacy === 'unknown' && r.review));
+assert.equal(migrated.black.filter((r) => r.code === first.code && r.gift === first.gift).length, 1);
+const scoped = migrateLegacy({ ...old, version: 1, black: [{ ...old.black[0], code: first.code }] });
+assert(!allowed(first, scoped));
+assert(allowed(kit, scoped));
+const v3 = {
+  ...seed(), version: 3,
+  orders: [demo({ supplierCode: 'GYS001' })],
+  black: [
+    { ...rule, enabled: true, material: undefined, supplierCode: 'GYS001' },
+    { ...rule, id: 'orphan', enabled: true, gift: 'OLD' },
+  ],
+};
+const upgraded = migrateLegacy(v3);
+assert.equal(upgraded.black[0].material, first.material);
+assert.equal(upgraded.orders[0].supplierCode, 'LKLK');
+assert(!allowed(upgraded.orders[0], upgraded));
+assert(upgraded.black[1].review && !upgraded.black[1].enabled);
+assert.equal(v3.orders[0].supplierCode, 'GYS001');
 // One component is shared with a standalone gift. Do not partially consume the 3-unit order.
 const stock = { 'Sales-SMKT|SF001': 2, 'Sales-SMKT|SF002': 2 };
 const small = demo({ id: 'last', qty: 1, filled: '9999' });
@@ -112,35 +142,38 @@ assert.equal(
   result.success,
 );
 assert.throws(() => start(db, batch.ids, true, 1400));
-const item = { 禁发类型: '物料禁发', 物料号: 'P001', 禁发原因: '待核实' };
+const item = { 活动代码: first.code, 供应商代码: first.supplierCode, 物料号: first.material, 赠品编号: first.gift, 禁发原因: '暂停发货' };
 const checks = importRows(
   [
     item,
-    { ...item, 物料号: ' p001 ' },
-    { ...item, 禁发类型: '' },
-    { ...item, 物料号: 'P002', 禁发原因: '' },
-    { ...item, 物料号: 'P003', 禁发原因: '双重地址' },
-    { 禁发类型: '赠品禁发', 赠品编号: 'sw_sf_cup', 禁发原因: '暂停发货' },
-    { ...item, 禁发类型: '赠品禁发' },
+    { ...item, 赠品编号: ' sw_sf_cup ' },
+    { ...item, 活动代码: '' },
+    { ...item, 活动代码: db.white[1].code, 禁发原因: '' },
+    { ...item, 活动代码: db.white[2].code, 禁发原因: '双重地址' },
+    { ...item, 活动代码: db.white[3].code, 物料号: first.material.toLowerCase() },
+    { ...item, 供应商代码: '' },
+    { ...item, 赠品编号: '' },
+    { ...item, 供应商代码: kit.supplierCode },
     { ...item, 物料号: '' },
-    { ...item, 活动代码: 'B1', 活动名称: '测试' },
-    { 禁发类型: '活动禁发' },
-    { ...item, 赠品编号: 'G1' },
     { ...item, 物料号: 'SF006' },
-    { ...item, 物料号: 'P004', 状态: '停用' },
+    { ...item, 赠品编号: 'SW_SF_BOX', 物料号: 'SF006' },
+    { 禁发类型: '物料禁发', 物料号: 'SF001' },
   ],
   db.black,
 );
 assert(!checks[0].error && checks[0].rule.enabled);
+assert.equal(checks[0].rule.name, first.name);
+assert.equal(checks[0].rule.supplierName, first.supplierName);
+assert.equal(checks[0].rule.giftName, first.giftName);
 assert(checks.slice(3, 5).every((r) => !r.error && r.rule.review && !r.rule.enabled));
 assert(!checks[5].error && checks[5].rule.enabled);
-assert.equal(checks[5].rule.giftName, first.giftName);
-assert(checks.every(({ rule }) => !('code' in rule) && !('name' in rule)));
-for (const i of [1, 2, 6, 7, 8, 9, 10, 11]) assert(checks[i].error);
-assert(!checks[12].error && !checks[12].rule.enabled);
-console.log(
-  'PASS: global material and gift rules, v1 migration, whitelist, FIFO, kits, rollback and imports',
-);
+assert.equal(checks[5].rule.material, first.material);
+for (const i of [1, 2, 6, 7, 8, 9, 10, 11, 12]) assert(checks[i].error);
+assert.match(checks[8].error, /供应商与赠品不匹配/);
+assert.match(checks[9].error, /缺少物料号/);
+assert.match(checks[10].error, /物料号与赠品编号不匹配/);
+assert.match(checks[11].error, /重复/);
+console.log('PASS: activity/supplier/material/gift bans, migration, whitelist, FIFO, kits, rollback and imports');
 
 // The daily scope is independent of the submitted filters and checkbox selection.
 const { dispatchQuery, candidates, progress, receiptSummary, availableDay } = global.LsmCore;
