@@ -6,11 +6,11 @@
   const D = LsmData,
     C = LsmCore,
     X = LsmExcel,
-    storageKey = 'demomoon.lsm.v2';
+    storageKey = 'demomoon.lsm.v4';
   const pages = {
     lsmDispatch: ['dispatch', '一键下发物流'],
     lsmWhitelist: ['white', '白名单管理'],
-    lsmBlacklist: ['black', '物料号赠品黑名单'],
+    lsmBlacklist: ['black', '活动赠品黑名单'],
   };
   const route = host.id.slice(0, -4),
     [view, title] = pages[route],
@@ -54,9 +54,11 @@
     if (volatile) return structuredClone(memory);
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (saved?.version === 2) return saved;
-      const previous = JSON.parse(localStorage.getItem('demomoon.lsm.v1'));
-      if (previous?.version === 1) return C.migrateV1(previous);
+      if (saved?.version === 4) return saved;
+      for (const version of [3, 2, 1]) {
+        const previous = JSON.parse(localStorage.getItem('demomoon.lsm.v' + version));
+        if (previous?.version === version) return C.migrateLegacy(previous);
+      }
     } catch {
       volatile = true;
     }
@@ -95,9 +97,10 @@
     }
   }
   const filterLabels = {
-    activity: '活动代码/名称',
+    activity: black ? '活动名称/代码' : '活动代码/名称',
+    supplier: '供应商名称/代码',
     date: '日期',
-    gift: black ? '赠品编号/名称' : '赠品编码/名称',
+    gift: black ? '赠品名称/赠品编号' : '赠品编码/名称',
     batch: '批次号',
     phone: '收货人手机号',
     execution: '任务号',
@@ -107,10 +110,8 @@
     region: '物流省市区',
     logistics: '物流ID',
     type: '活动类型',
-    enabled: '启用状态',
-    kind: '禁发类型',
+    enabled: black ? '状态' : '启用状态',
     material: '物料号',
-    review: '复核标记',
   };
   // Results live outside the clipped search panel, or inside the active modal.
   function picker(source) {
@@ -263,16 +264,16 @@
   function searchForm() {
     const state = field('enabled', '全部状态', ['启用', '停用']);
     const controls = black
-      ? field('kind', '全部类型', Object.entries(C.kinds)) +
-        field('material', '请输入物料号') +
-        field('gift', '输入编号或名称', null, null, 'gifts') +
-        state +
-        field('review', '全部标记', ['待复核', '旧版规则', '缺少备注', '历史地址异常'])
+      ? field('activity', '输入名称或代码', null, null, 'activities') +
+        field('supplier', '输入名称或代码', null, null, 'suppliers') +
+        field('material', '输入物料号', null, null, 'materials') +
+        field('gift', '输入名称或编号', null, null, 'gifts') +
+        state
       : field('activity', '输入代码或名称', null, null, 'activities') + state;
     const foot = `<div class="query-footer"><button type="submit" class="primary">${icon('search')}查询</button>${btn('clear', '重置', '', 'reset')}</div>`;
     return `<form id="search" class="box"><div class="filters ${view}">${controls}${foot}</div></form>`;
   }
-  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261216-271">
+  ui.innerHTML = `<link rel="stylesheet" href="assets/lsm/style.css?v=20261221-295">
     <nav class="nav-mobile">${Object.entries(pages)
       .map(([k, [v, t]]) => `<a href="?menu=${k}"${v === view ? ' aria-current="page"' : ''}>${t}</a>`)
       .join('')}</nav>
@@ -314,14 +315,16 @@
   function listTable(slice) {
     const columns = black
       ? [
-          ['禁发类型', 86, 'pin'],
-          ['物料号', 110],
-          ['赠品名称 / 编号', 150],
-          ['禁发原因', 170],
-          ['状态', 82],
-          ['操作人', 80],
-          ['操作时间', 155],
-          ['操作', 148, 'end'],
+          ['活动名称 / 代码', 138, 'pin'],
+          ['供应商名称 / 代码', 132],
+          ['物料号', 88],
+          ['赠品名称 / 赠品编号', 150],
+          ['禁发原因', 129],
+          ['状态', 70],
+          ['操作人', 76],
+          ['创建时间', 102],
+          ['更新时间', 102],
+          ['操作', 130, 'end'],
         ]
       : [
           ['活动代码', 128, 'pin'],
@@ -340,13 +343,15 @@
         const status = tag(r.enabled ? '启用' : '停用');
         return black
           ? [
-              esc(C.kinds[r.kind]),
+              codeLine(r.name || '—', r.code),
+              codeLine(r.supplierName || '—', r.supplierCode),
               esc(r.material || '—'),
-              r.gift ? codeLine(r.giftName || '—', r.gift) : '—',
+              codeLine(r.giftName || '—', r.gift),
               `${esc(r.note || '—')}${r.review ? `<span class="code"><span class="tag amber">${esc(r.review)} · 待复核</span></span>` : ''}`,
               status,
-              esc(r.by),
-              esc(r.updated),
+              esc(r.by || '—'),
+              esc(r.created || '—'),
+              esc(r.updated || '—'),
               actions,
             ]
           : [
@@ -711,15 +716,18 @@
     $('#pager').innerHTML =
       `<span>共 ${rows.length} 条${dispatch && tab === 'ready' ? '汇总 · ' + orders.length + ' 单' : ''}</span><div class="pg"><select id="size" aria-label="每页条数">${[10, 20, 50, 100].map((v) => opt(v, v + ' 条/页', v === size)).join('')}</select>${btn('prev', '', '', 'left', `aria-label="上一页"${page === 1 ? ' disabled' : ''}`)}${nums.map((v, i) => (v - nums[i - 1] > 1 ? ' … ' : '') + btn('page', v, v === page ? 'current' : '', '', `data-page="${v}"${v === page ? ' aria-current="page"' : ''}`)).join('')}${btn('next', '', '', 'right', `aria-label="下一页"${page === n ? ' disabled' : ''}`)}</div>`;
   }
+  const materials = (gifts) => gifts.map((g) => ({ code: g.material, name: g.name }));
   function render() {
     $('#lists').innerHTML =
-      (black ? '' : datalist('activities', masterActivities())) + datalist('gifts', D.gifts);
+      datalist('activities', masterActivities()) + datalist('gifts', D.gifts) +
+      (black ? datalist('suppliers', D.suppliers) + datalist('materials', materials(D.gifts)) : '');
     if (dispatch) return renderDispatch();
-    rows = C.query(db, view, filters);
     const review = db.black.filter((r) => r.review).length;
+    if (black && !review) delete filters.review;
+    rows = C.query(db, view, filters);
     let banner = '';
     if (black && review)
-      banner = `<span class="hint">${icon('info')}${review} 条记录待复核，已停用。可按复核标记筛选，核实后再启用。</span>${btn('review', '查看待复核', 'link')}`;
+      banner = `<span class="hint">${icon('info')}${review} 条记录待复核，已停用。请核实活动、供应商、赠品和禁发原因。</span>${filters.review ? btn('clear', '查看全部', 'link') : btn('review', '查看待复核', 'link')}`;
     $('#banner').innerHTML = banner ? `<div class="banner">${banner}</div>` : '';
     const disabled = rows.length ? '' : 'disabled';
     const ops =
@@ -732,7 +740,7 @@
     $('#tools').innerHTML = `<div class="row">${ops}</div><div class="statline">${stats}</div>`;
     $('#footerNote').textContent =
       (black
-        ? '规则对所有活动生效。命中赠品编号、物料号或套组内任一物料号的待发订单均禁止下发。'
+        ? '启用后，仅拦截活动代码、供应商代码、物料号和赠品编号均匹配的订单。'
         : '只允许启用的活动进入一键下发物流，仍须通过黑名单及固定禁发规则校验。') +
       (volatile ? ' 当前无法使用本地存储，刷新后数据将重置。' : '');
     paginate();
@@ -744,6 +752,7 @@
       [...new FormData($('#search'))].map(([k, v]) => [k, v.trim()]).filter(([, v]) => v),
     );
     if (dispatch && (tab === 'sent' || (tab === 'ready' && todayOnly))) values.date = D.day();
+    if (black && filters.review) values.review = filters.review;
     return values;
   }
   function search(todayOnly) {
@@ -1140,56 +1149,66 @@
     if (latest) taskDone(latest);
     else render();
   }
+  const lookup = (items, value) => items.find((x) => C.same(value, x.code) || C.same(value, x.name));
   function editRule(r = {}) {
     changeRev = db.revision;
-    const kind = r.kind || 'material';
+    const activity = `<label><span>活动代码 <b>*</b></span><input autofocus name="code" ${picker('activities')} value="${esc(r.code)}" placeholder="搜索活动名称或代码" required></label>
+      <label><span>活动名称${black ? '' : ' <b>*</b>'}</span><input name="name" value="${esc(r.name)}" placeholder="选择活动后自动带出" readonly required></label>`;
     show(
-      (r.id ? '编辑' : '新增') + (black ? '黑名单' : '白名单'),
+      (r.id ? '编辑' : '新增') + (black ? '活动赠品黑名单' : '白名单'),
       `<form id="edit" class="edit" data-id="${esc(r.id || '')}">
-      ${
-        black
-          ? `<label><span>禁发类型 <b>*</b></span><select autofocus name="kind">${Object.entries(C.kinds)
-              .map(([k, t]) => opt(k, t, k === kind))
-              .join('')}</select></label>
-      <label data-field="gift"><span>赠品编号 <b>*</b></span><input name="gift" ${picker('gifts')} value="${esc(r.gift)}" placeholder="搜索赠品编号或名称"></label>
-      <label data-field="gift">赠品名称<input name="giftName" readonly value="${esc(r.giftName)}" placeholder="选择赠品后自动带出"></label>
-      <label data-field="material"><span>物料号 <b>*</b></span><input name="material" ${picker('materials')} value="${esc(r.material)}" placeholder="填写或选择物料号"></label>
-      ${datalist(
-        'materials',
-        D.gifts.map((g) => ({ code: g.material, name: g.name })),
-      )}`
-          : `<label><span>活动代码 <b>*</b></span><input autofocus name="code" ${picker('activities')} value="${esc(r.code)}" placeholder="搜索活动代码或名称，选择活动" required></label>
-      <label><span>活动名称 <b>*</b></span><input name="name" value="${esc(r.name)}" placeholder="选择活动后自动带出" readonly required></label>`
-      }
+      ${black ? `<div class="scope-fields">
+        ${activity}
+        <label><span>供应商代码 <b>*</b></span><input name="supplierCode" ${picker('suppliers')} value="${esc(r.supplierCode)}" placeholder="搜索供应商名称或代码" required></label>
+        <label>供应商名称<input name="supplierName" readonly value="${esc(r.supplierName)}" placeholder="选择供应商后自动带出"></label>
+        <label><span>物料号 <b>*</b></span><input name="material" ${picker('rule-materials')} value="${esc(r.material)}" placeholder="输入或选择物料号" required></label>
+        <label><span>赠品编号 <b>*</b></span><input name="gift" ${picker('rule-gifts')} value="${esc(r.gift)}" placeholder="搜索赠品名称或编号" required></label>
+        <label class="gift-name">赠品名称<input name="giftName" readonly value="${esc(r.giftName)}" placeholder="选择物料号或赠品后自动带出"></label>
+        ${datalist('rule-materials', [])}
+        ${datalist('rule-gifts', D.gifts)}
+      </div>` : activity}
       <label>${black ? '禁发原因' : '备注'}<textarea name="note" maxlength="400" rows="2" placeholder="${black ? '请填写禁发原因' : '请输入备注'}">${esc(r.note)}</textarea></label>
-      ${r.review ? `<div class="notice warn">${esc(r.review)}，请核实禁发原因后再启用。</div>` : ''}
-      ${r.sourceBy ? `<small>原添加人 ${esc(r.sourceBy)}</small>` : ''}
+      ${r.review ? `<div class="notice warn">${esc(r.review)} ${esc(r.legacy)}，请核实适用范围和禁发原因后再启用。</div>` : ''}
       <label class="check"><input type="checkbox" name="enabled" ${r.enabled !== false ? 'checked' : ''}>启用这条规则</label>
-      <small>${black ? '启用后对所有活动生效。物料禁发也适用于包含该物料的套组。' : '已启用的活动仍需通过黑名单及固定禁发规则。'}</small></form>`,
+      <small>${black ? '选择物料号或赠品编号后自动带出关联信息。四项均匹配时禁发。' : '已启用的活动仍需通过黑名单及固定禁发规则。'}</small></form>`,
       btn('close', '取消') + btn('save', '保存', 'primary'),
+      black ? 'wide' : '',
     );
     const form = $('#edit'),
       f = form.elements;
-    function refreshFields() {
-      form
-        .querySelectorAll('[data-field]')
-        .forEach((el) => (el.hidden = el.dataset.field !== f.kind.value));
-    }
+    const candidates = masterActivities();
+    f.code.oninput = () => {
+      const ac = lookup(candidates, f.code.value);
+      f.name.value = ac?.name || (C.same(r.code, f.code.value) ? r.name || '' : '');
+      f.name.readOnly = black || !!ac;
+    };
+    if (r.id) f.code.oninput();
     if (black) {
-      refreshFields();
-      f.kind.onchange = refreshFields;
-      f.gift.oninput = () => {
-        const g = D.gifts.find((x) => C.same(f.gift.value, x.code) || C.same(f.gift.value, x.name));
+      const refreshGifts = (changed = false) => {
+        const supplier = lookup(D.suppliers, f.supplierCode.value);
+        f.supplierName.value = supplier?.name || '';
+        const choices = D.gifts.filter((g) => !supplier || C.same(g.supplierCode, supplier.code));
+        $('#rule-gifts').innerHTML = choices.map((g) => opt(g.code, g.name)).join('');
+        $('#rule-materials').innerHTML = materials(choices).map((m) => opt(m.code, m.name)).join('');
+        if (changed && supplier && !lookup(choices, f.gift.value))
+          f.gift.value = f.giftName.value = f.material.value = '';
+      };
+      f.supplierCode.oninput = () => refreshGifts(true);
+      const syncGift = (byMaterial) => {
+        const g = byMaterial
+          ? D.gifts.find((item) => C.same(item.material, f.material.value))
+          : lookup(D.gifts, f.gift.value);
         f.giftName.value = g?.name || '';
+        if (byMaterial) f.gift.value = g?.code || '';
+        else f.material.value = g?.material || '';
+        if (g && !f.supplierCode.value) {
+          f.supplierCode.value = g.supplierCode;
+          refreshGifts();
+        }
       };
-    } else {
-      const candidates = masterActivities();
-      f.code.oninput = () => {
-        const ac = candidates.find((a) => C.same(f.code.value, a.code) || C.same(f.code.value, a.name));
-        f.name.value = ac?.name || (C.same(r.code, f.code.value) ? r.name || '' : '');
-        f.name.readOnly = !!ac;
-      };
-      if (r.id) f.code.oninput();
+      f.material.oninput = () => syncGift(true);
+      f.gift.oninput = () => syncGift(false);
+      refreshGifts();
     }
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -1224,18 +1243,22 @@
         updated: now,
         note: v.note.trim(),
       };
+    const activity = lookup(masterActivities(), v.code);
+    r.code = activity?.code || v.code.trim();
+    r.name = activity?.name || v.name.trim();
     if (black) {
-      const gift = D.gifts.find((g) => C.same(v.gift, g.code) || C.same(v.gift, g.name));
+      if (!activity) throw Error('请选择有效的活动。');
+      const supplier = lookup(D.suppliers, v.supplierCode);
+      const gift = lookup(D.gifts, v.gift);
+      if (!supplier) throw Error('请选择有效的供应商。');
+      if (!gift) throw Error('请选择有效的赠品。');
       Object.assign(r, {
-        kind: v.kind,
-        gift: v.kind === 'gift' ? gift?.code || v.gift.trim() : '',
-        giftName: v.kind === 'gift' ? gift?.name || v.giftName.trim() : '',
-        material: v.kind === 'material' ? v.material.trim() : '',
+        supplierCode: supplier.code, supplierName: supplier.name,
+        material: C.same(gift.material, v.material) ? gift.material : v.material.trim(),
+        gift: gift.code, giftName: gift.name,
       });
-    } else {
-      const activity = masterActivities().find((a) => C.same(v.code, a.code) || C.same(v.code, a.name));
-      r.code = activity?.code || v.code.trim();
-      r.name = activity?.name || v.name.trim();
+      delete r.legacy;
+      delete r.kind;
     }
     const error = C.validate(r, db[view]);
     if (error) throw Error(error);
@@ -1261,11 +1284,12 @@
     changeRev = db.revision;
     const op = remove ? '删除' : r.enabled ? '停用' : '启用';
     const subject = black
-      ? `${C.kinds[r.kind]} · ${esc(r.material || r.gift)} ${esc(r.giftName)}`
+      ? [r.name || r.code, r.supplierName || r.supplierCode, r.material, r.giftName || r.gift || r.legacy]
+          .filter(Boolean).map(esc).join(' · ')
       : `${esc(r.name)}（${esc(r.code)}）`;
     show(
       `确认${op}${black ? '黑名单' : '白名单'}`,
-      `<p>${subject}</p><p class="note ${remove ? 'warn' : ''}">${op}后将重新计算${black ? '所有活动的' : ''}待下发范围，已提交的物流单不受影响。</p>`,
+      `<p>${subject}</p><p class="note ${remove ? 'warn' : ''}">${op}后将重新计算${black ? '该活动下对应赠品的' : ''}待下发范围，已提交的物流单不受影响。</p>`,
       btn('close', '取消') +
         btn(
           remove ? 'doRemove' : 'doToggle',
@@ -1285,18 +1309,22 @@
     });
     toast(remove ? '记录已删除' : '启用状态已更新');
   }
-  const blackFields = [
-    ['kind', '禁发类型'],
-    ['gift', '赠品编号'],
-    ['giftName', '赠品名称'],
-    ['material', '物料号'],
-    ['note', '禁发原因'],
-    ['enabled', '状态'],
-  ];
   const auditFields = [
     ['by', '操作人'],
-    ['created', '添加时间'],
+    ['created', black ? '创建时间' : '添加时间'],
     ['updated', '更新时间'],
+  ];
+  const blackFields = [
+    ['name', '活动名称'],
+    ['code', '活动代码'],
+    ['supplierName', '供应商名称'],
+    ['supplierCode', '供应商代码'],
+    ['material', '物料号'],
+    ['giftName', '赠品名称'],
+    ['gift', '赠品编号'],
+    ['note', '禁发原因'],
+    ['enabled', '状态'],
+    ...auditFields,
   ];
   function exportData() {
     checkFresh();
@@ -1352,7 +1380,7 @@
       );
     }
     const fields = black
-      ? [...blackFields, ['review', '复核标记'], ['sourceBy', '原添加人'], ...auditFields]
+      ? blackFields
       : [
           ['code', '活动代码'],
           ['name', '活动名称'],
@@ -1363,7 +1391,7 @@
     return X.download(
       title,
       fields,
-      rows.map((r) => ({ ...r, kind: C.kinds[r.kind], enabled: r.enabled ? '启用' : '停用' })),
+      rows.map((r) => ({ ...r, enabled: r.enabled ? '启用' : '停用' })),
     );
   }
   const productFields = [
@@ -1427,11 +1455,11 @@
     changeRev = db.revision;
     importPreview = null;
     show(
-      '批量导入物料号赠品黑名单',
-      `<p>每行填写一条规则，启用后对所有活动生效。</p>
+      '批量导入活动赠品黑名单',
+      `<p>每行一条规则。活动代码、供应商代码、物料号和赠品编号必填。</p>
       <div class="file"><label for="file">上传 Excel 文件（.xlsx）</label><input type="file" id="file" accept=".xlsx"><small>读取第一张工作表，文件仅在当前浏览器解析。</small></div>
-      <p>禁发类型填写“物料禁发”时，填写物料号。填写“赠品禁发”时，填写赠品编号。</p>
-      <p class="muted">状态可填“启用”或“停用”，留空默认启用。缺少禁发原因或涉及历史地址异常的规则会停用并标记为待复核。重复规则将跳过。</p>`,
+      <p>供应商代码可在模板的「供应商」工作表中查阅。系统自动补全名称并记录操作人和时间。</p>
+      <p class="muted">有效规则默认启用。缺少禁发原因或涉及历史地址异常的规则会停用待复核。重复或不匹配的记录会跳过。</p>`,
       btn('template', '下载模板', 'link', 'download') +
         btn('close', '取消') +
         btn('preview', '预览导入', 'primary'),
@@ -1455,7 +1483,7 @@
       trigger.textContent = '预览导入';
     }
     if (!modal.open || !trigger.isConnected || $('#file')?.files[0] !== file) return;
-    const all = C.importRows(data, db.black);
+    const all = C.importRows(data, db.black, masterActivities());
     const valid = all.filter((r) => !r.error),
       review = valid.filter((r) => r.rule.review).length;
     importPreview = { valid };
@@ -1471,18 +1499,20 @@
       table(
         [
           ['行号', 60],
-          ['禁发类型', 90],
-          ['物料号', 115],
-          ['赠品名称 / 编号', 150],
-          ['禁发原因 / 原添加人', 196],
-          ['导入结果', 164],
+          ['活动名称 / 代码', 145],
+          ['供应商名称 / 代码', 132],
+          ['物料号', 90],
+          ['赠品名称 / 赠品编号', 155],
+          ['禁发原因', 142],
+          ['导入结果', 184],
         ],
         all.map(({ line, rule: r, error }) => [
           line,
-          esc(C.kinds[r.kind] || '—'),
+          codeLine(r.name || '—', r.code),
+          codeLine(r.supplierName || '—', r.supplierCode),
           esc(r.material || '—'),
-          r.gift ? codeLine(r.giftName || '—', r.gift) : '—',
-          codeLine(r.note || '—', r.sourceBy),
+          codeLine(r.giftName || '—', r.gift),
+          esc(r.note || '—'),
           error
             ? `<span class="red">跳过 · ${esc(error)}</span>`
             : r.review
@@ -1491,7 +1521,7 @@
         ]),
       );
     show(
-      '物料号赠品黑名单导入预览',
+      '活动赠品黑名单导入预览',
       body,
       btn('import', '重新选择') +
         btn('close', '取消') +
@@ -1543,6 +1573,7 @@
     searchToday: () => search(true),
     clear: () => {
       $('#search').reset();
+      if (black) filters = {};
       if (dispatch && tab === 'ready' && !readyQueried) return;
       search(false);
     },
@@ -1610,11 +1641,17 @@
     doRemove: (b) => change(b.dataset.id, true),
     review: () => {
       $('#search').reset();
-      $('#filter-review').value = '待复核';
-      search();
+      filters = { review: '待复核' };
+      page = 1;
+      render();
     },
     import: importDialog,
-    template: () => X.download('物料号赠品黑名单导入模板', blackFields, []),
+    template: () => {
+      const link = document.createElement('a');
+      link.href = 'assets/lsm/活动赠品黑名单导入模板.xlsx?v=20261221-295';
+      link.download = `活动赠品黑名单导入模板_${D.day()}.xlsx`;
+      link.click();
+    },
     preview: previewImport,
     commitImport,
     demoToday: async () => {
