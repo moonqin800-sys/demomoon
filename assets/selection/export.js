@@ -7,33 +7,8 @@ const SelectionExport = (() => {
         /[&<>"']/g,
         (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[x],
       );
-  const themes = {
-    源悦: ['#0762a3', '#e3f4fc'],
-    皇家: ['#916215', '#fff4d9'],
-    旺玥: ['#9d6318', '#fff2d8'],
-    莼悦: ['#35713c', '#eaf6e5'],
-    妈妈粉: ['#a63d6a', '#ffecf4'],
-  };
   function requireApproval(plans) {
     if (!plans.length || !plans.every(D.exportable)) throw Error('请先完成品牌方确认及相关顺丰物料号确认。');
-  }
-  function album(plans) {
-    requireApproval(plans);
-    const pages = [];
-    for (const p of plans) {
-      const [accent, tint] = themes[p.brand] || themes['源悦'];
-      const groups = [];
-      for (const t of D.tiers(p))
-        for (let i = 0; i < t.refs.length; i += 4)
-          groups.push({ t, ls: t.refs.slice(i, i + 4).map((id) => p.lines[id]) });
-      for (let i = 0; i < groups.length; i += 3) {
-        const part = groups.slice(i, i + 3);
-        pages.push(
-          `<article class="sheet" style="--accent:${accent};--tint:${tint}"><div class="sheet-inner"><div class="album-top"><h2>${esc(p.name)}</h2><div>${p.start.replaceAll('-', '.')} – ${p.end.replaceAll('-', '.')}</div></div><div class="album-info">${[p.brand, p.channel].filter(Boolean).map(esc).join('　｜　')}</div><div class="album-table">${part.map(({ t, ls }) => `<div class="album-tier"><div class="level">${t.n} 听礼${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>${ls.map((l) => `<div class="album-item"><img src="${esc(D.image(l.gift))}" alt="${esc(l.alias)}"><strong>${esc(l.alias || l.gift.name)}</strong><span>RSP ${D.present(l.rsp) ? '¥' + esc(l.rsp) : '待填写'}</span></div>`).join('')}</div>`).join('')}</div><div class="album-bottom"><div>按对应听数赠送指定实物赠品</div><b>确认通过　${String(pages.length + 1).padStart(2, '0')}</b></div></div></article>`,
-        );
-      }
-    }
-    return pages;
   }
   // Native OOXML workbook. Images are anchored in rows and embedded in the ZIP, so the file opens offline.
   const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -122,7 +97,6 @@ const SelectionExport = (() => {
           p.brand,
           p.channel || '',
           t.n,
-          t.note,
           l.alias,
           D.legacyGiftCode(l.gift),
           l.shipper,
@@ -195,7 +169,6 @@ const SelectionExport = (() => {
         '品牌',
         '渠道',
         '坎级（听）',
-        '例外条件',
         '展示名称',
         '历史赠品编码',
         '发货商',
@@ -207,7 +180,7 @@ const SelectionExport = (() => {
         '美素产品品牌',
         '阶段',
       ],
-      widths: [30, 28, 20, 16, 15, 20, 35, 18, 16, 21, 31, 17, 17, 18, 30, 28],
+      widths: [30, 28, 20, 16, 15, 35, 18, 16, 21, 31, 17, 17, 18, 30, 28],
       rows: config,
       totals: [],
       prices: [],
@@ -239,12 +212,63 @@ const SelectionExport = (() => {
     );
     return canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
   }
+  // Keep the original JPEG or convert the source at its native resolution, never the worksheet thumbnail.
+  async function jpeg(src) {
+    if (/^data:image\/jpeg;base64,\/9j\//i.test(src)) return src.split(',')[1];
+    const im = new Image();
+    im.src = src;
+    await im.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = im.naturalWidth;
+    canvas.height = im.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(im, 0, 0);
+    const data = canvas.toDataURL('image/jpeg', 0.93);
+    if (!data.startsWith('data:image/jpeg;base64,')) throw Error('无法转换图片');
+    return data.split(',')[1];
+  }
+  function queryPictures(plans) {
+    const files = [], names = new Set(), groups = new Map();
+    const safe = (v) => String(v).trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+      .replace(/^(?:con|prn|aux|nul|com\d|lpt\d)(?=\.|$)/i, '_$&');
+    for (const p of plans) for (const l of D.lines(p)) {
+      const sources = D.images(l.gift);
+      const prior = groups.get(l.material) || [];
+      if (prior.some(group => group.length === sources.length && group.every((s, i) => s === sources[i]))) continue;
+      prior.push(sources);
+      groups.set(l.material, prior);
+      const namesForLine = sources.map((_, i) => safe(l.material) + (sources.length > 1 ? '_' + (i + 1) : '') + '.jpg');
+      // A different snapshot or another material like 000128_1 must not overwrite an earlier file.
+      const conflict = namesForLine.some(name => names.has(name.toLowerCase()));
+      const prefix = conflict ? safe(p.code) + '_' + safe(l.id) + '/' : '';
+      for (const [i, name] of namesForLine.entries()) {
+        const path = prefix + name;
+        if (names.has(path.toLowerCase())) throw Error('图片文件重名，请核对物料号 ' + l.material);
+        names.add(path.toLowerCase());
+        files.push({ path, src: sources[i] });
+      }
+    }
+    return files;
+  }
   async function download(plans, scope = 'activity') {
     requireApproval(plans);
     const name = scope === 'query' ? '查询结果' : scope === 'month' || plans.length > 1 ? '月度' : plans[0].name;
     const label = plans[0].month + ' 赠品备货 · ' + (scope === 'query' ? '查询结果 · ' : '') + '确认通过';
     const blob = await workbook(metadata(plans), label);
-    saveFile(blob, `${plans[0].month}_${name}_赠品备货汇总_确认通过.xlsx`);
+    const filename = `${plans[0].month}_${name}_赠品备货汇总_确认通过.xlsx`;
+    if (scope !== 'query') return saveFile(blob, filename);
+    const zip = new JSZip(), folder = zip.folder('产品图片');
+    zip.file(filename, blob);
+    for (const {path, src} of queryPictures(plans)) {
+      try {
+        folder.file(path, await jpeg(src), {base64: true});
+      } catch {
+        throw Error('请检查产品图片 ' + path + ' 后重试');
+      }
+    }
+    saveFile(await zip.generateAsync({type: 'blob'}), plans[0].month + '_查询结果_赠品备货汇总及图片.zip');
   }
   async function workbook(sheets, label) {
     const zip = new JSZip(),
@@ -378,19 +402,7 @@ const SelectionExport = (() => {
         const type = /^data:image\/(jpeg|png|webp);base64,/i.exec(src)?.[1].toLowerCase();
         const filename = name + '.' + (type && type !== 'jpeg' ? type : 'jpg');
         if (type) folder.file(filename, src.split(',')[1], {base64: true});
-        else {
-          const im = new Image();
-          im.src = src;
-          await im.decode();
-          const canvas = document.createElement('canvas');
-          canvas.width = im.naturalWidth;
-          canvas.height = im.naturalHeight;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = 'white';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(im, 0, 0);
-          folder.file(filename, canvas.toDataURL('image/jpeg', 0.93).split(',')[1], {base64: true});
-        }
+        else folder.file(filename, await jpeg(src), {base64: true});
         files.push(filename);
         total++;
       }
@@ -410,5 +422,5 @@ const SelectionExport = (() => {
     zip.file('品牌方赠品.xlsx', await workbook([sheet], '品牌方赠品管理'));
     saveFile(await zip.generateAsync({type: 'blob'}), '品牌方赠品及图片.zip');
   }
-  return { album, download, saveFile, giftArchive };
+  return { download, saveFile, giftArchive, queryPictures };
 })();

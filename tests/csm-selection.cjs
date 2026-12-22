@@ -5,6 +5,23 @@ const store = new Map();
 const D = Function('localStorage', source + '\nreturn Selection;')({ getItem: (key) => store.get(key) });
 const activity = D.activities()[0];
 const gift = D.library().find((g) => g.id === 'SP-SF01');
+{
+  const campaign = { ...activity, start: '2027-12-14T00:00', end: '2027-12-23T23:59' };
+  for (const [month, lastDay] of [['2027-11', '30'], ['2027-12', '31'], ['2028-02', '29']]) {
+    const plan = D.plan(campaign, month);
+    assert.deepEqual([plan.start, plan.end], [month + '-01', month + '-' + lastDay]);
+    assert.deepEqual(plan.tiers.map(t => t.n), [3]);
+  }
+  const source = D.plan(campaign, '2027-12');
+  D.selectGifts(source, source.tiers[0], [gift]);
+  D.lines(source)[0].qty = 42;
+  const before = structuredClone(source);
+  const copy = D.copyMonth(campaign, '2028-01', source);
+  assert.deepEqual([copy.start, copy.end], ['2028-01-01', '2028-01-31']);
+  assert.equal(D.lines(copy)[0].qty, '');
+  assert.deepEqual(source, before);
+  console.log('PASS independent selection months before, during and after a campaign, leap year and cross-year copy');
+}
 const p = D.plan(activity, '2026-12');
 assert.deepEqual(
   p.tiers.map((t) => t.n),
@@ -12,7 +29,7 @@ assert.deepEqual(
 );
 assert.equal(D.problems(p).length, 1);
 // Simulate optional tiers added by the operator after creating a plan.
-p.tiers.push({ n: 6, note: '', refs: [] }, { n: 12, note: '', refs: [] });
+p.tiers.push({ n: 6, refs: [] }, { n: 12, refs: [] });
 const [three, six] = p.tiers;
 D.selectGifts(p, three, [gift]);
 assert.throws(() => D.selectGifts(p, three, [gift]), /重复/);
@@ -38,11 +55,13 @@ assert.deepEqual(D.issue(first), []);
 D.submit(p);
 assert.equal(D.tasks(p).length, 2);
 D.decide(p, first, true);
-D.decide(p, second, false, '调整数量', 150);
+D.discuss(p, second, '请核实数量');
 D.refreshStatus(p);
-assert.equal(p.status, '已退回');
+assert.equal(p.status, '确认中');
+const beforeQty = D.clone(p);
 second.qty = 150;
-D.submit(p);
+D.revise(p, beforeQty);
+assert.equal(D.checkStatus(p, second, 'brand'), '待确认');
 assert(first.checks.brand.ok);
 assert(!second.checks.brand);
 assert(!D.exportable(p));
@@ -76,7 +95,8 @@ assert.equal(JSON.stringify(legacy), frozen);
 // Completed records stay read-only. Keep an older saved draft as a migration fixture.
 assert.equal(D.editable(legacy), false);
 assert.equal(D.editable({ status: '确认中' }), true);
-assert.equal(D.editable({ status: '已退回' }), true);
+assert.deepEqual(D.statuses, ['草稿', '确认中', '确认通过']);
+assert.deepEqual(D.taskStatuses, ['待确认', '需再沟通', '已确认']);
 assert.equal(D.editable({ status: '草稿' }), true);
 const oldSnapshot = JSON.parse(frozen);
 delete oldSnapshot.history;
@@ -105,7 +125,7 @@ console.log(
 // A correction applies only to the current line and never transfers ownership to another brand.
 const correction = D.plan(activity, '2026-12');
 assert.equal(correction.tiers.length, 1);
-correction.tiers.push({ n: 6, note: '', refs: [] });
+correction.tiers.push({ n: 6, refs: [] });
 const product = D.library().find((item) => item.id === 'BG00002');
 for (const tier of correction.tiers.slice(0, 2)) D.selectGifts(correction, tier, [product]);
 const [own, other] = D.lines(correction);
@@ -257,7 +277,7 @@ assert.deepEqual(values(D.lines(copyDraft)[0]).slice(4), ['20', '40', '', '', un
 // Old saved fields are inert, including malformed values. New lines do not create them.
 assert.equal(Object.hasOwn(D.lines(copyDraft)[0], 'po'), false);
 assert.deepEqual(D.issueFields({ ...first, qty: '10', po: '旧数据' }), {});
-for (const state of [{ status: '确认中' }, { status: '已退回' }, { status: '确认通过' }, { version: 2 }]) {
+for (const state of [{ status: '确认中' }, { status: '确认通过' }, { version: 2 }]) {
   const prior = Object.assign(structuredClone(current), state);
   D.lines(prior)[0].cost = '';
   D.prefillDraft(prior);
@@ -473,10 +493,8 @@ console.log('PASS activity query and approved workbook scope');
   assert.equal(material.submissions.sf.at, sent);
   assert.equal(material.submissions.brand.at, sent);
   const note = change(l => { l.memo = '请核对包装'; });
-  assert.equal(note.checks.brand, undefined);
-  assert.equal(note.submissions.brand.at, sent);
-  assert.deepEqual(note.checks.sf, separate.checks.sf);
-  assert.deepEqual(note.submissions.sf, separate.submissions.sf);
+  assert.deepEqual(note.checks, separate.checks);
+  assert.deepEqual(note.submissions, separate.submissions);
   const reverted = change((l, plan) => {
     l.qty = '25';
     D.clearChanged(plan, l);
@@ -487,7 +505,7 @@ console.log('PASS activity query and approved workbook scope');
   const home = change(l => { l.materialOwner = 'brand'; });
   assert.deepEqual(home.checks, {});
   assert.equal(home.submissions.sf, undefined);
-  const tier = change((l, plan) => { D.uses(plan, l.id)[0].t.note = '部分地区'; });
+  const tier = change((l, plan) => { D.uses(plan, l.id)[0].t.n = 4; });
   assert.equal(tier.checks.brand, undefined);
   assert.deepEqual(tier.checks.sf, separate.checks.sf);
   assert.throws(() => D.discuss(live, pending, '  '), /沟通内容/);
@@ -496,6 +514,11 @@ console.log('PASS activity query and approved workbook scope');
   assert.equal(D.checkStatus(live, pending, 'sf'), '需再沟通');
   assert.equal(D.reportRows([live], {brandStatus:'需再沟通'}).length, 1);
   assert(!D.exportable(live));
+  const memo = D.clone(live);
+  memo.lines[pending.id].memo = '补充说明';
+  D.revise(memo, live, sent);
+  assert.deepEqual(memo.lines[pending.id].discussion, pending.discussion);
+  assert.deepEqual(memo.lines[pending.id].submissions, pending.submissions);
   const reenter = D.clone(live);
   reenter.lines[pending.id].qty = '222';
   D.revise(reenter, live, sent);
@@ -516,6 +539,95 @@ console.log('PASS activity query and approved workbook scope');
   console.log('PASS next month, revision scopes, submissions, communication, removing pending and all gifts');
 }
 
+// SF only reviews the material it owns. A question leaves other decisions intact.
+{
+  const live = D.sfExample(), at = '2026-12-22 14:00';
+  for (const l of D.lines(live)) l.gift.image = 'gift.jpg';
+  const line = D.lines(live).find(D.needsSF);
+  const own = D.lines(live).find(l => l.gift.supplier === '顺丰');
+  assert.throws(() => D.discuss(live, own, '核对型号', at, 'sf'), /未确认/);
+  assert.throws(() => D.discuss(live, line, '  ', at, 'sf'), /填写/);
+  assert.throws(() => D.discuss(live, line, '字'.repeat(161), at, 'sf'), /160/);
+  assert.throws(() => D.decide(live, line, false, '不匹配', '', at, 'sf'), /需再沟通/);
+  D.discuss(live, line, '补充供货说明', at);
+  D.discuss(live, line, ' 核对型号 ', at, 'sf');
+  assert.equal(line.discussion.remark, '补充供货说明');
+  assert.deepEqual(line.sfDiscussion, {by:'顺丰', at, remark:'核对型号'});
+  assert.equal(D.checkStatus(live, line, 'sf'), '需再沟通');
+  assert.ok(D.abnormal(line));
+  const rows = D.reportRows([live], { materialStatus: '需再沟通' });
+  assert.deepEqual(rows.map(r => r.l.id), [line.id]);
+  assert.equal(D.progressSummary(rows).materialDone, 0);
+  const change = patch => {
+    const copy = D.clone(live);
+    Object.assign(copy.lines[line.id], patch);
+    D.revise(copy, live, at);
+    return copy.lines[line.id];
+  };
+  const qty = change({qty: '99'});
+  assert.equal(qty.discussion, undefined);
+  assert.deepEqual(qty.sfDiscussion, line.sfDiscussion);
+  assert.deepEqual(qty.submissions.sf, line.submissions.sf);
+  const memo = change({memo:'仅保存备注'});
+  assert.deepEqual(memo.discussion, line.discussion);
+  assert.deepEqual(memo.sfDiscussion, line.sfDiscussion);
+  const material = change({material:'000128'});
+  assert.equal(material.sfDiscussion, undefined);
+  assert.equal(material.discussion, undefined);
+  assert.equal(material.submissions.sf.at, at);
+  const ownCode = change({materialOwner:'brand'});
+  assert.equal(ownCode.sfDiscussion, undefined);
+  assert.equal(ownCode.submissions.sf, undefined);
+  const corrected = D.clone(live);
+  const product = corrected.lines[line.id];
+  D.editConfirmation(corrected, product, {model:'新型号'}, {image:product.gift.image, extraImages:[]});
+  assert.equal(product.sfDiscussion, undefined);
+  assert.equal(D.checkStatus(corrected, product, 'sf'), '待确认');
+  const sfFirst = D.clone(live);
+  D.decide(sfFirst, sfFirst.lines[line.id], true, '', '', at, 'sf');
+  assert.deepEqual(sfFirst.lines[line.id].discussion, line.discussion);
+  for (const l of D.lines(live)) D.decide(live, l, true);
+  D.refreshStatus(live);
+  assert.equal(live.status, '确认中');
+  assert.equal(D.checkStatus(live, line, 'brand'), '已确认');
+  assert.equal(D.checkStatus(live, line, 'sf'), '需再沟通');
+  assert.equal(D.exportable(live), false);
+  D.decide(live, line, true, '', '', at, 'sf');
+  D.refreshStatus(live);
+  assert.equal(line.sfDiscussion, undefined);
+  assert.equal(live.status, '确认通过');
+  assert.ok(D.exportable(live));
+  console.log('PASS independent SF and brand communication, material corrections and export gating');
+}
+
+{
+  const old = D.sfExample(), line = D.lines(old).find(D.needsSF);
+  const at = '2026-12-21 18:08';
+  D.decide(old, line, true);
+  const note = {by:'顺丰', at, remark:'请核实原物料号'};
+  line.checks.sf = {...note, ok:false};
+  old.status = '已退回';
+  const snapshot = D.clone(old);
+  delete snapshot.history;
+  old.history.push(snapshot);
+  store.set(D.key, JSON.stringify({schema:8, seq:5, plans:[old]}));
+  for (let i = 0; i < 2; i++) {
+    const data = D.load(), active = data.plans[0];
+    for (const plan of [active, ...active.history]) {
+      const l = plan.lines[line.id];
+      assert.equal(plan.status, '确认中');
+      assert.deepEqual(l.sfDiscussion, note);
+      assert.equal(l.checks.sf, undefined);
+      assert.deepEqual(l.checks.brand, line.checks.brand);
+      assert.deepEqual(l.submissions, line.submissions);
+      assert.equal(D.checkStatus(plan, l, 'sf'), '需再沟通');
+      assert.equal(D.checkStatus(plan, D.lines(plan).find(x => x.id !== l.id), 'brand'), '待确认');
+    }
+    store.set(D.key, D.serialize(data));
+  }
+  console.log('PASS migration of historical material questions, pending tasks and valid approvals');
+}
+
 // The same gift in another tier retains its decision. The activity qualifies
 // for export again only after the changed line has been confirmed.
 {
@@ -525,7 +637,7 @@ console.log('PASS activity query and approved workbook scope');
   assert.equal(line.gift.id, sibling.gift.id);
   assert.ok(D.exportable(original));
   for (const patch of [
-    { memo: '请核实包装尺寸' }, { alias: '随行礼' }, { qty: '88' }, { shipper: '发货商A' },
+    { memo: '请核实包装尺寸', qty: '98' }, { alias: '随行礼' }, { qty: '88' }, { shipper: '发货商A' },
     { material: '000001' }, { productBrands: ['皇家'] }, { stages: ['3段'] },
   ]) {
     const draft = D.clone(original);
@@ -546,6 +658,26 @@ console.log('PASS activity query and approved workbook scope');
     D.refreshStatus(draft);
     assert.ok(D.exportable(draft));
   }
+  const memo = D.clone(original);
+  memo.lines[line.id].memo = '单独包装';
+  assert.equal(D.selectionChange(memo, original), 'memo');
+  assert.ok(D.hasSelectionChanges(memo, original));
+  assert.equal(D.reviewChanged(memo, original, memo.lines[line.id]), false);
+  D.revise(memo, original, at);
+  D.stampLineChanges(memo, original, at);
+  assert.ok(D.exportable(memo));
+  assert.equal(memo.lines[line.id].updatedAt, at);
+  assert.deepEqual(memo.lines[line.id].checks, line.checks);
+  assert.deepEqual(memo.lines[line.id].submissions, line.submissions);
+  const cleared = D.clone(memo);
+  cleared.lines[line.id].memo = '';
+  assert.equal(D.selectionChange(cleared, memo), 'memo');
+  assert.equal(D.selectionChange(cleared, original), '');
+  memo.lines[sibling.id].qty++;
+  assert.equal(D.selectionChange(memo, original), 'submit');
+  D.revise(memo, original, at);
+  assert.deepEqual(memo.lines[line.id].checks, line.checks);
+  assert.equal(memo.lines[sibling.id].checks.brand, undefined);
   const reverted = D.clone(original);
   reverted.lines[line.id].qty = String(line.qty);
   assert.equal(D.hasSelectionChanges(reverted, original), false);
@@ -559,7 +691,7 @@ console.log('PASS activity query and approved workbook scope');
   // Migrate a v2.92 approval only when it was valid before upgrading.
   const old = JSON.parse(D.serialize({seq: 10, plans:[original]}));
   old.schema = 5;
-  for (const l of D.lines(old.plans[0])) l.checks.brand.sig = D.signature(old.plans[0], l, 'brand', true);
+  for (const l of D.lines(old.plans[0])) l.checks.brand.sig = D.signature(old.plans[0], l, 'brand', 5);
   store.set(D.key, JSON.stringify(old));
   assert.ok(D.exportable(D.load().plans[0]));
   old.plans[0].lines[line.id].qty++;
@@ -567,4 +699,74 @@ console.log('PASS activity query and approved workbook scope');
   assert.equal(D.exportable(D.load().plans[0]), false);
   store.delete(D.key);
   console.log('PASS completed activity resubmission, isolated approvals, undo, export and legacy signatures');
+}
+
+// Existing approvals include the old tier field. Only migrate decisions that still match their line.
+{
+  assert.ok(D.seed().plans.every(p => p.tiers.every(t => !('note' in t))));
+  const prior = D.clone(approved);
+  prior.tiers.forEach((t, i) => { t.note = i === 0 ? '旧坎级说明' : ''; });
+  for (const line of D.lines(prior)) line.checks.brand.sig = D.signature(prior, line, 'brand', 6);
+  const old = {schema: 6, seq: 1, plans: [prior]};
+  store.set(D.key, JSON.stringify(old));
+  const migrated = D.load().plans[0];
+  assert.ok(D.exportable(migrated));
+  assert.deepEqual(migrated, approved);
+  assert.equal(D.hasSelectionChanges(migrated, prior), false);
+  assert.ok(D.copyMonth(activity, '2027-01', prior).tiers.every(t => !('note' in t)));
+  store.set(D.key, D.serialize({seq: 2, plans: [migrated]}));
+  assert.deepEqual(D.load().plans[0], migrated);
+  D.lines(prior)[0].qty++;
+  store.set(D.key, JSON.stringify(old));
+  assert.equal(D.exportable(D.load().plans[0]), false);
+  store.delete(D.key);
+  console.log('PASS removed tier notes, prior approvals, stale decisions, copy and reload');
+}
+
+// Retain approvals from v2.96 only if they matched the previously saved memo.
+{
+  const prior = D.clone(approved);
+  for (const l of D.lines(prior)) {
+    l.memo = '旧版备注';
+    l.checks.brand.sig = D.signature(prior, l, 'brand', 7);
+  }
+  const old = {schema: 7, seq: 1, plans: [prior]};
+  store.set(D.key, JSON.stringify(old));
+  const migrated = D.load().plans[0];
+  assert.ok(D.exportable(migrated));
+  D.lines(migrated)[0].memo = '仅修改备注';
+  store.set(D.key, D.serialize({seq: 2, plans: [migrated]}));
+  assert.ok(D.exportable(D.load().plans[0]));
+  D.lines(prior)[0].memo = '没有对应旧确认的改动';
+  store.set(D.key, JSON.stringify(old));
+  assert.equal(D.exportable(D.load().plans[0]), false);
+  store.delete(D.key);
+  console.log('PASS memo-only edits, valid and stale v7 approvals');
+}
+
+{
+  const renderer = fs.readFileSync(require.resolve('../assets/selection/export.js'), 'utf8');
+  const exports = Function('Selection', renderer + '\nreturn SelectionExport;')(D);
+  const p = D.clone(approved);
+  const [first, second] = D.lines(p);
+  for (const l of [first, second]) {
+    l.material = '000128';
+    Object.assign(l.gift, {image: 'main', extraImages: []});
+  }
+  const files = () => exports.queryPictures([p]).map(x => x.path);
+  assert.deepEqual(files(), ['000128.jpg']);
+  for (const l of [first, second]) l.gift.extraImages = ['two'];
+  assert.deepEqual(files(), ['000128_1.jpg','000128_2.jpg']);
+  for (const l of [first, second]) l.gift.extraImages.push('three');
+  assert.deepEqual(files(), ['000128_1.jpg','000128_2.jpg','000128_3.jpg']);
+  second.gift.image = 'replacement';
+  assert.equal(new Set(files()).size, 6);
+  assert.ok(files()[3].endsWith('/000128_1.jpg'));
+  second.material = '000128_1';
+  second.gift.extraImages = [];
+  assert.equal(new Set(files()).size, 4);
+  assert.ok(files().at(-1).endsWith('/000128_1.jpg'));
+  second.material = '../000128';
+  assert.ok(!files().at(-1).includes('/'));
+  console.log('PASS query picture naming, leading zeros, duplicate tiers and filename collisions');
 }

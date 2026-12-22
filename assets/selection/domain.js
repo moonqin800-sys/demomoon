@@ -1,6 +1,7 @@
 // Each activity-month has ordered tiers. Each gift in a tier owns its quantity and review tasks.
 const Selection = (() => {
   const key = 'csm-monthly-selection-v1';
+  const currentSchema = 9;
   // 顺丰 can supply a gift or verify its code for another brand. Only the latter needs an extra task.
   const sfAccount = '顺丰';
   // One demo login supplies the same identity to the header and the submission snapshots.
@@ -20,7 +21,11 @@ const Selection = (() => {
   }
   const ownerName = (l) =>
     l.materialOwner === 'sf' ? sfAccount : l.materialOwner === 'brand' ? l.gift.supplier : '待选择';
-  const statuses = ['草稿', '确认中', '已退回', '确认通过'];
+  const statuses = ['草稿', '确认中', '确认通过'];
+  const taskStatuses = ['待确认', '需再沟通', '已确认'];
+  // Keep the original brand note independent of an SF material check on the same gift.
+  const discussionKey = (role) => role === 'sf' ? 'sfDiscussion' : 'discussion';
+  const hasDiscussion = (l) => !!(l.discussion || (needsSF(l) && l.sfDiscussion));
   const vendors = [
     'Friso',
     '好孩子',
@@ -70,13 +75,6 @@ const Selection = (() => {
   }
   for (const b of brandProfiles()) if (!vendors.includes(b.name)) vendors.push(b.name);
   const days = (m) => [m + '-01', m + '-' + new Date(...m.split('-').map(Number), 0).getDate()];
-  const period = (a, m) => {
-    const [start, end] = days(m);
-    return [
-      (a.start || '').slice(0, 10) > start ? a.start.slice(0, 10) : start,
-      (a.end || '').slice(0, 10) && a.end.slice(0, 10) < end ? a.end.slice(0, 10) : end,
-    ];
-  };
   const campaigns = products.slice(0, 5).map((brand, i) => ({
     name: brand + '主题买赠',
     code: 'DEMO_' + ['NAT', 'ROY', 'KID', 'PUR', 'MUM'][i],
@@ -286,7 +284,7 @@ const Selection = (() => {
   function serialize(state) {
     const assets = {},
       lookup = new Map();
-    return JSON.stringify({ schema: 6, seq: state.seq, plans: state.plans, assets }, (k, v) => {
+    return JSON.stringify({ schema: currentSchema, seq: state.seq, plans: state.plans, assets }, (k, v) => {
       if (typeof v !== 'string' || !v.startsWith('data:image/')) return v;
       if (k !== 'image' && !/^\d+$/.test(k)) return v;
       if (!lookup.has(v)) {
@@ -300,9 +298,12 @@ const Selection = (() => {
   function load() {
     const data = read(key, null);
     if (!data) return null;
+    const schema = data.schema || 1;
     for (const p of data.plans) {
       for (const v of [p, ...p.history]) {
-        if ((data.schema || 1) < 5) {
+        // Older clients blocked the whole plan. Retain the reason only on its original task.
+        if (v.status === '已退回') v.status = '确认中';
+        if (schema < 5) {
           // Translate system labels in older snapshots without touching user-entered remarks or names.
           v.status = v.status.replace('审核', '确认');
           if (v.code === 'DEMO_SF_ROLES') v.name = v.name.replace('顺丰审核示例', '顺丰确认示例');
@@ -311,12 +312,19 @@ const Selection = (() => {
           }
         }
         for (const l of Object.values(v.lines)) {
+          for (const role of ['brand', 'sf']) {
+            const check = l.checks[role];
+            if (check?.ok !== false) continue;
+            l[discussionKey(role)] = { by: check.by, at: check.at, remark: check.remark };
+            if (role === 'sf' && !l.materialOwner && l.gift.supplier !== sfAccount) l.materialOwner = 'sf';
+            delete l.checks[role];
+          }
           if (data.assets?.[l.gift.image]) l.gift.image = data.assets[l.gift.image];
           if (l.gift.extraImages)
             l.gift.extraImages = l.gift.extraImages.map((src) => data.assets?.[src] || src);
           if (!validTime(l.createdAt) || !validTime(l.updatedAt))
             [l.createdAt, l.updatedAt] = lineTimes(v, l);
-          if ((data.schema || 1) < 3) {
+          if (schema < 3) {
             // Old reviews covered the material number. Do not infer ownership from the carrier.
             delete l.checks.sf;
             const demo =
@@ -333,27 +341,30 @@ const Selection = (() => {
             if (l.checks.brand && (data.schema !== 2 || needsSF(l))) l.checks.brand.sig = signature(v, l);
           }
           if (v === p) defaultReviewOwner(v, l);
-          // Preserve valid older approvals without accepting a previously stale signature.
-          if ((data.schema || 1) < 6 && l.checks.brand?.ok &&
-              l.checks.brand.sig === signature(v, l, 'brand', true))
+          // Validate the original signature before retiring tier notes (v7) and memos (v8). Do not revive stale approvals.
+          if (schema < currentSchema && l.checks.brand?.ok && l.checks.brand.sig === signature(v, l, 'brand', schema))
             l.checks.brand.sig = signature(v, l);
         }
-        if ((data.schema || 1) < 3 && v.status !== '草稿') refreshStatus(v);
+        // Historical snapshots stay read-only. Only the active plan is carried into future edits.
+        if (v === p && schema < 7) {
+          for (const t of v.tiers || []) delete t.note;
+          for (const scene of v.scenes || []) for (const t of scene.tiers || []) delete t.note;
+        }
+        if (schema < 3 && v.status !== '草稿') refreshStatus(v);
       }
     }
     delete data.assets;
     return data;
   }
-  const blankTiers = (levels = [3]) => levels.map((n) => ({ n, note: '', refs: [] }));
+  const blankTiers = (levels = [3]) => levels.map((n) => ({ n, refs: [] }));
   // Read submitted snapshots without rewriting previously confirmed quantities or decisions.
   function tiers(p) {
     if (p.tiers) return p.tiers;
     const result = new Map();
     for (const s of p.scenes || [])
       for (const t of s.tiers) {
-        if (!result.has(t.n)) result.set(t.n, { n: t.n, note: t.note, refs: [] });
+        if (!result.has(t.n)) result.set(t.n, { n: t.n, refs: [] });
         const group = result.get(t.n);
-        if (group.note !== t.note) group.note = '';
         group.refs = unique([...group.refs, ...t.refs]);
       }
     return [...result.values()].sort((a, b) => a.n - b.n);
@@ -413,7 +424,8 @@ const Selection = (() => {
       if (l.checks.brand?.ok && confirmed.has(l.id)) l.checks.brand.sig = signature(p, l);
   }
   function plan(a, month) {
-    const [start, end] = period(a, month);
+    // Stock planning follows the selected calendar month, independently of campaign dates.
+    const [start, end] = days(month);
     const p = {
       id: uid(),
       name: a.name,
@@ -551,7 +563,6 @@ const Selection = (() => {
       who,
       items,
       approved: items.every((t) => t.check?.ok),
-      rejected: items.some((t) => t.check?.ok === false),
     }));
   }
   // A brand-owned material number shares the brand decision, even when SF ships the gift.
@@ -562,13 +573,12 @@ const Selection = (() => {
   function checkStatus(p, l, role) {
     const source = checkRole(l, role);
     if (!source) return '待选择归属';
-    const check = l.checks[source];
-    if (check) return check.ok ? '已确认' : '已退回';
-    if (source === 'brand' && l.discussion) return '需再沟通';
-    return p.status === '草稿' ? '未提交' : p.status === '已退回' ? '待重提' : '待确认';
+    if (l.checks[source]?.ok) return '已确认';
+    if (l[discussionKey(source)]) return '需再沟通';
+    return p.status === '草稿' ? '未提交' : '待确认';
   }
   const abnormal = (l) =>
-    !!l.discussion || issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok) || Object.values(l.checks).some((c) => !c.ok);
+    hasDiscussion(l) || issue(l).length > 0 || (!!gap(l) && !l.checks.brand?.ok);
   // The activity table and the filtered workbook share the same query.
   function queryPlans(plans, { month, keyword = '', brand, status }) {
     const term = keyword.trim().toLowerCase();
@@ -611,7 +621,7 @@ const Selection = (() => {
     }
     return {brands, brandsDone, material, materialDone};
   }
-  function signature(p, l, role = 'brand', legacy = false) {
+  function signature(p, l, role = 'brand', schema = currentSchema) {
     if (role === 'sf')
       return JSON.stringify([
         l.gift.id,
@@ -622,8 +632,8 @@ const Selection = (() => {
         l.shipper,
         l.material,
       ]);
-    // Old stored signatures used an empty usage list. New approvals include the exact tier.
-    const usage = p.tiers ? uses(p, l.id).map(({ t }) => [t.n, t.note]) : [];
+    const legacy = schema < 6;
+    const usage = p.tiers ? uses(p, l.id).map(({ t }) => schema < 7 ? [t.n, t.note] : t.n) : [];
     return JSON.stringify([
       l.gift.id,
       l.gift.supplier,
@@ -636,7 +646,8 @@ const Selection = (() => {
       l.rsp,
       usage,
       ...(l.productBrands?.length || l.stages?.length ? [l.productBrands, l.stages] : []),
-      ...(legacy ? [] : [l.memo || '', l.materialOwner, l.cost]),
+      ...(schema === 6 || schema === 7 ? [l.memo || ''] : []),
+      ...(legacy ? [] : [l.materialOwner, l.cost]),
     ]);
   }
   const giftIdentity = (r) =>
@@ -716,15 +727,23 @@ const Selection = (() => {
       throw Error('顺丰自有赠品由顺丰一并确认');
     const invalid = issue(updated);
     if (invalid.length) throw Error('请检查' + invalid.join('、'));
+    if (!needsSF(updated)) {
+      delete l.sfDiscussion;
+      if (l.submissions) delete l.submissions.sf;
+    } else if (!needsSF(l) || signature(p, l, 'sf') !== signature(p, updated, 'sf')) {
+      delete l.sfDiscussion;
+      stampSubmission(l, 'sf', time());
+    }
     Object.assign(l, patch, { gift });
     clearChanged(p, l);
     return changed;
   }
   function decide(p, l, ok, remark = '', canSupply = '', at = time(), role = 'brand') {
+    if (ok !== true) throw Error('如有疑问，请选择需再沟通并填写具体内容');
     if (role === 'sf' && !needsSF(l)) throw Error('该物料号随赠品一并确认');
     const by = role === 'sf' ? sfAccount : l.gift.supplier;
     l.updatedAt = at;
-    if (role === 'brand') delete l.discussion;
+    delete l[discussionKey(role)];
     l.checks[role] = {
       ok,
       remark,
@@ -745,18 +764,15 @@ const Selection = (() => {
   }
   function refreshStatus(p) {
     const all = tasks(p);
-    p.status = all.some((t) => t.check?.ok === false)
-      ? '已退回'
-      : all.length && all.every(passed)
-        ? '确认通过'
-        : '确认中';
+    p.status = all.length && all.every(passed) ? '确认通过' : '确认中';
   }
-  // A discussion is open work, independent of a rejection by the material owner.
-  function discuss(p, l, reason, at = time()) {
-    if (p.status !== '确认中' || p.lines[l.id] !== l || l.checks.brand)
-      throw Error('仅可对本品牌未确认的赠品提交沟通意见');
+  function discuss(p, l, reason, at = time(), role = 'brand') {
+    if (p.status !== '确认中' || p.lines[l.id] !== l || l.checks[role] ||
+        (role !== 'brand' && !(role === 'sf' && needsSF(l))))
+      throw Error('仅可对当前未确认的任务提交沟通意见');
     if (!reason?.trim()) throw Error('请填写具体沟通内容');
-    l.discussion = { by: l.gift.supplier, at, remark: reason.trim() };
+    if (reason.length > 160) throw Error('沟通内容最多 160 字');
+    l[discussionKey(role)] = { by: role === 'sf' ? sfAccount : l.gift.supplier, at, remark: reason.trim() };
     l.updatedAt = at;
   }
 
@@ -778,7 +794,7 @@ const Selection = (() => {
     for (const t of tasks(p)) {
       if (passed(t)) continue;
       delete t.l.checks[t.role];
-      if (t.role === 'brand') delete t.l.discussion;
+      delete t.l[discussionKey(t.role)];
       stampSubmission(t.l, t.role, at);
     }
     refreshStatus(p);
@@ -790,22 +806,30 @@ const Selection = (() => {
     return !old || (role === 'sf' && !needsSF(old)) ||
       signature(previous, old, role) !== signature(p, l, role);
   }
-  function hasSelectionChanges(p, previous) {
-    return JSON.stringify(tiers(p)) !== JSON.stringify(tiers(previous)) ||
-      lines(p).some(l => reviewChanged(p, previous, l));
+  const tierLayout = (plan) => JSON.stringify(tiers(plan).map(({n, refs}) => [n, refs]));
+  // Memos are saved with the selection but do not belong to either confirmation.
+  function selectionChange(p, previous) {
+    if (tierLayout(p) !== tierLayout(previous)) return 'submit';
+    let change = '';
+    for (const l of lines(p)) {
+      if (reviewChanged(p, previous, l)) return 'submit';
+      if ((l.memo || '') !== (previous.lines[l.id].memo || '')) change = 'memo';
+    }
+    return change;
   }
+  const hasSelectionChanges = (p, previous) => !!selectionChange(p, previous);
   // Only name the edited fields. The brand reads their values from this selection.
   function revisedFields(p, previous, l, old) {
     const fields = ['alias', 'productBrands', 'stages', 'shipper', 'material', 'qty', 'memo']
       .filter(key => String(l[key] ?? '') !== String(old[key] ?? ''));
-    const usage = plan => uses(plan, l.id).map(({t}) => [t.n, t.note]);
+    const usage = plan => uses(plan, l.id).map(({t}) => t.n);
     if (JSON.stringify(usage(p)) !== JSON.stringify(usage(previous))) fields.push('tier');
     return unique([...(old.checks.brand?.ok ? [] : old.revisedFields || []), ...fields]);
   }
   function revise(p, previous, at = time()) {
     if (!['确认中', '确认通过'].includes(p.status) || previous?.status !== p.status || p.id !== previous.id)
       throw Error('活动状态已变化，请刷新后重试');
-    if (locked(previous) && JSON.stringify(tiers(p)) !== JSON.stringify(tiers(previous)))
+    if (locked(previous) && tierLayout(p) !== tierLayout(previous))
       throw Error('确认通过的活动仅可修改已有赠品明细');
     clean(p);
     if (!lines(p).length) {
@@ -817,19 +841,22 @@ const Selection = (() => {
       if (old && String(l.qty) === String(old.qty)) l.qty = old.qty;
       l.checks = clone(old?.checks || {});
       l.submissions = {};
-      if (old?.discussion) l.discussion = clone(old.discussion);
-      else delete l.discussion;
+      delete l.discussion;
+      delete l.sfDiscussion;
       if (!needsSF(l)) delete l.checks.sf;
       for (const role of needsSF(l) ? ['brand', 'sf'] : ['brand']) {
         if (reviewChanged(p, previous, l, role)) {
           delete l.checks[role];
           if (role === 'brand') {
-            delete l.discussion;
             if (old?.checks.brand?.ok || old?.revisedFields)
               l.revisedFields = revisedFields(p, previous, l, old);
           }
           stampSubmission(l, role, at);
-        } else if (old.submissions?.[role]) l.submissions[role] = clone(old.submissions[role]);
+        } else {
+          const key = discussionKey(role);
+          if (old[key]) l[key] = clone(old[key]);
+          if (old.submissions?.[role]) l.submissions[role] = clone(old.submissions[role]);
+        }
       }
       if (!Object.keys(l.submissions).length) delete l.submissions;
     }
@@ -841,7 +868,7 @@ const Selection = (() => {
     const all = tasks(p);
     return all.length > 0 && all.every(passed) && lines(p).every((l) => !issue(l).length);
   }
-  const editable = (p) => ['草稿', '已退回', '确认中'].includes(p.status);
+  const editable = (p) => ['草稿', '确认中'].includes(p.status);
   function issueFields(l) {
     const errors = {};
     if (!l.alias.trim()) errors.alias = '展示名称';
@@ -878,7 +905,7 @@ const Selection = (() => {
   function stampLineChanges(p, previous, at = time()) {
     const oldTiers = new Map(places(previous).map(({id, t}) => [id, t]));
     const values = (l, t) => JSON.stringify([
-      t?.n, t?.note, l.alias, l.productBrands, l.stages, l.shipper, l.material, l.materialOwner,
+      t?.n, l.alias, l.productBrands, l.stages, l.shipper, l.material, l.materialOwner,
       String(l.qty), l.cost, l.rsp, l.available, l.memo, l.checks,
     ]);
     for (const {id, l, t} of places(p)) {
@@ -892,7 +919,8 @@ const Selection = (() => {
     // Pre-v2.83 demo rows lack an added time. Use the plan's first event, bounded by
     // the earliest known line event. With no event at all, use the start of the period.
     const first = p.log?.findLast((event) => validTime(event.at))?.at;
-    const events = [l.updatedAt, l.checks.brand?.at, l.checks.sf?.at].filter(validTime).sort();
+    const events = [l.updatedAt, l.checks.brand?.at, l.checks.sf?.at, l.discussion?.at, l.sfDiscussion?.at]
+      .filter(validTime).sort();
     const periodStart = (p.start || p.month + '-01').slice(0, 10) + ' 00:00';
     const created = validTime(l.createdAt) ? l.createdAt
       : [first, events[0]].filter(Boolean).sort()[0] || periodStart;
@@ -923,7 +951,7 @@ const Selection = (() => {
         p.lines[l.id] = l;
         refs.push(l.id);
       }
-      return { n: t.n, note: t.note, refs };
+      return { n: t.n, refs };
     });
     return p;
   }
@@ -972,7 +1000,6 @@ const Selection = (() => {
         const p = plan(a, '2026-12'), at = '2026-11-23 15:36';
         p.tiers = Object.entries(sampleTiers[i]).map(([n, photos]) => ({
           n: +n,
-          note: i === 2 && +n === 3 ? '山姆专享' : i === 1 && +n === 12 ? '仅部分客户' : '',
           refs: photos.map((photo) => {
             const g = catalog.find((x) => x.photo === photo),
               l = makeLine(g, true, at);
@@ -1006,6 +1033,7 @@ const Selection = (() => {
     discuss,
     submission,
     reviewChanged,
+    selectionChange,
     hasSelectionChanges,
     revise,
     needsSF,
@@ -1020,8 +1048,10 @@ const Selection = (() => {
     validTime,
     unique,
     days,
-    period,
     statuses,
+    taskStatuses,
+    discussionKey,
+    hasDiscussion,
     products,
     activities,
     library,
