@@ -88,6 +88,10 @@
       r.activity = activities[r.campaign];
       r.daily = base.daily || '否';
       r.coverage = base.coverage || coverageTypes[Math.floor((base.id-3929)/4)%2];
+      if (scope) {
+        r.defaultPassword = r.password;
+        r.kaType = 'MBS';
+      }
       const approver = resolveApprover(state.approvers,r.region,r.area,r.city);
       r.phone = approver?.mobile || '';
       r.approverId = approver?.id || '';
