@@ -398,7 +398,10 @@
     ['phone','审核手机号',136], ['gift','买赠code',177], ['start','账号开始时间',139], ['end','账号截止时间',139],
     ['auditAt','审核时间',170], ['audit','审核状态',110],
   ];
-  const displayColumns = columns.filter(([key])=>key!=='daily');
+  const headquartersColumns = columns.filter(([key])=>key!=='daily');
+  const regionalColumns = headquartersColumns.filter(([key])=>!['id','userCode'].includes(key));
+  regionalColumns.splice(regionalColumns.findIndex(([key])=>key==='password')+1,0,
+    ['defaultPassword','默认密码',113],['kaType','KA类型',84]);
   const fields = [
     ['campaign','活动名称',Object.entries(D.activities)],['region','大区','region'],['area','区域','area'],['city','城市','city'],
     ['user','用户名称'],['code','门店代码'],
@@ -407,6 +410,9 @@
     ['audit','审核状态',['待审核','审核通过','审核驳回']],
     ['created','创建时间','date'],['coverage','覆盖类型',D.coverageTypes],
   ];
+  const regionalFields = fields
+    .filter(([key])=>!['campaign','user','gift','coverage'].includes(key))
+    .map(field=>field[0]==='created'?['created','开启时间','date']:field);
   function pageRows(list) { return list.slice((page-1)*size,page*size); }
   function updateSelectionTools() {
     const count=$s('[data-selected-count]');
@@ -421,9 +427,11 @@
     }
   }
   function mountAccounts() {
+    const searchFields = regional ? regionalFields : fields;
+    const displayColumns = regional ? regionalColumns : headquartersColumns;
     host.innerHTML = `<form class="sa-search" autocomplete="off">
       <fieldset><legend>条件查询</legend><div class="sa-fields">
-      ${fields.map(([key,label,type])=>`<label>${label}${type==='region'?
+      ${searchFields.map(([key,label,type])=>`<label>${label}${type==='region'?
         `<select name="region">${regional?options([[area,area]],area):'<option value="">全部大区</option>'+options(D.regions,query.region||'')}</select>`:
         ['area','city'].includes(type)?`<select name="${key}"><option value="">全部${label}</option></select>`:
         Array.isArray(type)?
@@ -438,17 +446,17 @@
       </div></div>
       <div class="sa-issue" role="alert"></div></fieldset>
       <div class="sa-tools">${regional?
-        `<strong class="sa-scope">${icon('store')}${area}</strong><span>仅可查询、导出本大区账号</span>`:
+        `<strong class="sa-scope">${icon('store')}${area}</strong><span>仅操作本大区账号</span>`:
         `<button type="button" class="sa-blue" data-import>${icon('upload')}追加导入(Excel)</button>
          <button type="button" class="sa-blue" data-template>${icon('download')}模板下载</button>`}
         <span class="sa-selection-summary">已选 <strong data-selected-count>0</strong> 个账号</span>
-        <button type="button" class="sa-red" data-bulk="end" disabled>批量修改账号截止时间</button>
+        ${regional?'': '<button type="button" class="sa-red" data-bulk="end" disabled>批量修改账号截止时间</button>'}
         <button type="button" data-bulk="reset" class="sa-red" disabled>批量密码重置</button>
       </div>
     </form>
     <div class="sa-grid" tabindex="0" aria-label="门店账号列表，可左右滚动">
       <table class="sa-accounts" aria-label="${regional?area:'全部区域'}门店账号">
-        <colgroup><col style="width:42px">${displayColumns.map(([, ,w])=>`<col style="width:${w}px">`).join('')}<col style="width:140px"></colgroup>
+        <colgroup><col style="width:42px">${displayColumns.map(([, ,w])=>`<col style="width:${w}px">`).join('')}<col style="width:${regional?'88':'140'}px"></colgroup>
         <thead><tr><th class="sa-check-head"><input type="checkbox" data-select-page aria-label="选择本页账号"></th>${displayColumns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th class="sa-fixed" scope="col">操作</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -471,7 +479,9 @@
     observer.observe($s('.sa-accounts'));
     const form = $s('.sa-search');
     const created = form.elements.created;
+    created.oninput=()=>{ form.elements.daily.value=''; };
     const clear = ()=>{
+      form.elements.daily.value='';
       query = regional?{region:area}:{};
       selectedIds.clear();
       page = 1;
@@ -479,13 +489,17 @@
       $s('.sa-grid').scrollLeft=0;
       showList();
     };
-    form.onreset = clear;
+    form.onreset = ()=>{
+      clear();
+      queueMicrotask(rebuildLocationOptions);
+    };
     $s('.sa-empty button').onclick=()=>form.reset();
     $s('[data-today-added]').onclick=()=>{
       refreshRecords();
       for(const field of form.querySelectorAll('input[name],select[name]')) {
         if(field.name!=='region') field.value='';
       }
+      rebuildLocationOptions();
       form.elements.daily.value='是';
       created.value=recordsDay;
       query=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
@@ -543,8 +557,8 @@
       $s('[data-import]').onclick=importFile;
     }
     host.querySelectorAll('[data-bulk]').forEach(button=>button.onclick=()=>{
-      if(button.dataset.bulk==='end') bulkEndDate();
-      else bulkResetAccounts();
+      if(button.dataset.bulk==='reset') bulkResetAccounts();
+      else if(!regional && button.dataset.bulk==='end') bulkEndDate();
     });
     $s('[data-select-page]').onchange=e=>{
       for(const row of pageRows(D.filter(records,query))) {
@@ -558,7 +572,9 @@
       const b = e.target.closest('button');
       if (!b) return;
       const row = records.find(r=>r.id===Number(b.dataset.id));
-      if (row && (regional ? row.region===area : true)) b.dataset.action==='edit' ? editAccount(row) : resetAccount(row);
+      if (!row || (regional && row.region!==area)) return;
+      if (b.dataset.action==='reset') resetAccount(row);
+      else if (!regional && b.dataset.action==='edit') editAccount(row);
     };
     $s('tbody').onchange=e=>{
       const checkbox=e.target.closest('[data-account-check]');
@@ -571,6 +587,7 @@
     showList();
   }
   function showList() {
+    const displayColumns = regional ? regionalColumns : headquartersColumns;
     const list = D.filter(records,query);
     const total = list.length, last = Math.ceil(total/size)||1;
     page = Math.min(Math.max(1,page),last);
@@ -579,7 +596,9 @@
         const value = escape(row[key]);
         return `<td title="${value}">${key==='phone' && !value?'<span class="sa-unset">未配置</span>':value}</td>`;
       }).join('');
-      return `<tr><td class="sa-check-cell"><input type="checkbox" data-account-check data-id="${row.id}" aria-label="选择${escape(row.store)}账号" ${selectedIds.has(row.id)?'checked':''}></td>${cells}<td class="sa-fixed"><button class="sa-teal" data-action="edit" data-id="${row.id}">编辑</button><button class="sa-red" data-action="reset" data-id="${row.id}">密码重置</button></td></tr>`;
+      const edit=regional?'':`<button class="sa-teal" data-action="edit" data-id="${row.id}">编辑</button>`;
+      const actions=edit+`<button class="sa-red" data-action="reset" data-id="${row.id}">密码重置</button>`;
+      return `<tr><td class="sa-check-cell"><input type="checkbox" data-account-check data-id="${row.id}" aria-label="选择${escape(row.store)}账号" ${selectedIds.has(row.id)?'checked':''}></td>${cells}<td class="sa-fixed">${actions}</td></tr>`;
     }).join('');
     $s('.sa-grid').scrollTop = 0;
     $s('.sa-empty').hidden = total>0;
@@ -630,7 +649,7 @@
         commit(next=>{
           assertAccountScope(next,r.id);
           next.changes[r.id] = {...next.changes[r.id],start,end,remark:remark.trim()};
-        },'门店账号已更新',true);
+        },'门店账号已更新');
       });
   }
   function assertAccountScope(next,id) {
@@ -668,7 +687,7 @@
           const invalid=rows.find(row=>D.rangeError(row.start,end,true));
           if(invalid) throw Error(`账号「${invalid.store}」的截止时间不能早于开始时间，请调整日期或取消该账号。`);
           for(const row of rows) next.changes[row.id]={...next.changes[row.id],end};
-        },`已修改 ${count} 个账号的截止时间`,true);
+        },`已修改 ${count} 个账号的截止时间`);
         selectedIds.clear();
         sync();
       });
@@ -695,7 +714,7 @@
     button.disabled = true;
     button.textContent = '生成中…';
     try {
-      await LsmExcel.download(title,template?D.template:columns,rows,[],D.day());
+      await LsmExcel.download(title,template?D.template:(regional?regionalColumns:columns),rows,[],D.day());
       toast(template?'模板已下载':`已导出 ${rows.length} 条模拟账号`);
     } catch {
       toast('文件生成失败，请刷新后重试');
