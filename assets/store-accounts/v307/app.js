@@ -221,7 +221,6 @@
       <button type="button" data-match-import>${icon('upload')}匹配导入</button>
       <button type="button" data-export-approvers>${icon('download')}导出</button>
       <button type="button" data-template-approvers>${icon('download')}下载模板</button>
-      <span class="sa-hint">手机号按城市、区域、大区逐级匹配</span>
       </div>
       <div class="sa-grid" tabindex="0" aria-label="审批人列表，可横向滚动"><table aria-label="审批人列表" class="sa-people">
       <thead><tr>${['大区','区域','城市','审批人姓名','审批手机号','创建时间','更新时间','操作人账号','操作'].map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead>
@@ -232,7 +231,7 @@
         <td><button data-edit-person="${escape(person.id)}" class="sa-teal">编辑</button>
         <button data-delete="${escape(person.id)}" class="sa-red">删除</button></td></tr>`).join('')}</tbody></table>
         ${people.length?'':'<div class="sa-empty">未找到符合条件的审批人，请调整查询条件。</div>'}</div>
-      <p class="sa-hint">匹配当前账号：同大区和区域中城市相同的规则优先，其次按区域匹配，最后使用大区默认规则。删除规则后，受影响账号自动回退到下一级可用规则。</p>`;
+      `;
     const search=$s('.sa-approver-search');
     const rebuildOptions=()=>{
       const region=search.elements.region.value,area=search.elements.area.value;
@@ -267,7 +266,7 @@
     host.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
       const id=b.dataset.delete,current=state.approvers.find(person=>person.id===id);
       modal('删除审批规则',`<p>确认删除 <b>${current.region} · ${escape(current.area)||'全部区域'} · ${escape(current.city)||'全部城市'}</b> 的审批规则吗？</p>
-        <p>删除后，当前范围内的账号会自动匹配下一层级审批人。规则可重新新增，历史审核记录保留。</p>`,
+        <p>删除后，当前范围内的账号会自动重新匹配审批人。规则可重新新增，历史审核记录保留。</p>`,
         '确认删除',()=>commit(next=>{next.approvers=next.approvers.filter(person=>person.id!==id);},'审批规则已删除'),true);
     });
   }
@@ -282,10 +281,9 @@
       <label>城市<input name="city" list="sa-city-options" maxlength="80" placeholder="留空表示该区域全部城市" autocomplete="off" value="${escape(row.city)}"></label>
       <datalist id="sa-area-options">${areaOptions.map(value=>`<option value="${escape(value)}">`).join('')}</datalist>
       <datalist id="sa-city-options">${cityOptions.map(value=>`<option value="${escape(value)}">`).join('')}</datalist>
-      <label>生效优先级<input name="priority" readonly value="${D.priority(row)}"></label>
       <label>审批手机号<input name="mobile" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号" autocomplete="off" required autofocus value="${escape(row.mobile)}"></label>
       <label>审批人姓名<input name="person" maxlength="20" placeholder="选填" autocomplete="off" value="${escape(row.name)}"></label>
-      <p class="sa-hint">匹配优先级由范围自动计算：填写城市为城市级，填写区域为区域级，均留空为大区级。区域和城市名称需与账号数据完全一致。</p>`,
+      `,
       '保存',(data,form)=>{
         const region=data.region,area=data.area.trim(),city=data.city.trim();
         const name=data.person.trim(),mobile=data.mobile.trim();
@@ -300,13 +298,12 @@
             created:current?.created||now,updated:now,operator:currentOperatorAccount()};
           if(current)next.approvers=next.approvers.map(item=>item.id===current.id?person:item);
           else next.approvers.push(person);
-        },`已保存${D.priority({region,area,city})}级审批规则`);
+        },current?'审批人信息已更新':'审批人已新增');
       });
     const form=dialog.querySelector('form');
-    const region=form.elements.region,area=form.elements.area,city=form.elements.city,priorityField=form.elements.priority;
+    const region=form.elements.region,area=form.elements.area,city=form.elements.city;
     const update=()=>{
-      const a=area.value.trim(),c=city.value.trim();
-      priorityField.value=c?'城市':a?'区域':'大区';
+      const a=area.value.trim();
       const items=records.filter(r=>r.region===region.value);
       form.querySelector('#sa-area-options').innerHTML=[...new Set(items.map(r=>r.area).filter(Boolean))]
         .sort((a,b)=>a.localeCompare(b,'zh-CN')).map(v=>`<option value="${escape(v)}">`).join('');
@@ -451,7 +448,7 @@
     </form>
     <div class="sa-grid" tabindex="0" aria-label="门店账号列表，可左右滚动">
       <table class="sa-accounts" aria-label="${regional?area:'全部区域'}门店账号">
-        <colgroup><col style="width:42px">${displayColumns.map(([, ,w])=>`<col style="width:${w}px">`).join('')}<col style="width:116px"></colgroup>
+        <colgroup><col style="width:42px">${displayColumns.map(([, ,w])=>`<col style="width:${w}px">`).join('')}<col style="width:140px"></colgroup>
         <thead><tr><th class="sa-check-head"><input type="checkbox" data-select-page aria-label="选择本页账号"></th>${displayColumns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th class="sa-fixed" scope="col">操作</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -582,7 +579,7 @@
         const value = escape(row[key]);
         return `<td title="${value}">${key==='phone' && !value?'<span class="sa-unset">未配置</span>':value}</td>`;
       }).join('');
-      return `<tr><td class="sa-check-cell"><input type="checkbox" data-account-check data-id="${row.id}" aria-label="选择${escape(row.store)}账号" ${selectedIds.has(row.id)?'checked':''}></td>${cells}<td class="sa-fixed"><button class="sa-teal" data-action="edit" data-id="${row.id}">编辑</button><button class="sa-red" data-action="reset" data-id="${row.id}">重置</button></td></tr>`;
+      return `<tr><td class="sa-check-cell"><input type="checkbox" data-account-check data-id="${row.id}" aria-label="选择${escape(row.store)}账号" ${selectedIds.has(row.id)?'checked':''}></td>${cells}<td class="sa-fixed"><button class="sa-teal" data-action="edit" data-id="${row.id}">编辑</button><button class="sa-red" data-action="reset" data-id="${row.id}">密码重置</button></td></tr>`;
     }).join('');
     $s('.sa-grid').scrollTop = 0;
     $s('.sa-empty').hidden = total>0;

@@ -4978,11 +4978,12 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
       css.rel = 'stylesheet';
       css.href = 'assets/store-accounts/v307/style.css?v=307';
       document.head.append(css);
-      const files = ['selection/jszip.min', 'lsm/excel', 'store-accounts/v307/core', 'store-accounts/v307/app'];
-      for (const file of files) {
+      const files = [['selection/jszip.min','303'], ['lsm/excel','303'],
+        ['store-accounts/v307/core','303'], ['store-accounts/v307/app','308']];
+      for (const [file,version] of files) {
         const script = document.createElement('script');
         script.async = false;
-        script.src = 'assets/' + file + '.js?v=303';
+        script.src = 'assets/' + file + '.js?v=' + version;
         script.onerror = () => toast('账号管理资源加载失败，请刷新重试。');
         document.body.append(script);
       }
