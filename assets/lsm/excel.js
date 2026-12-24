@@ -15,7 +15,7 @@
       ? ref(Math.floor((n - 1) / 26)) + ref(((n - 1) % 26) + 1)
       : String.fromCharCode(64 + n);
   }
-  async function download(title, columns, items, extraSheets = []) {
+  async function download(title, columns, items, extraSheets = [], date = LsmData.day()) {
     const sheets = [{ title, columns, items }, ...extraSheets];
     const zip = new JSZip();
     const put = (name, content) =>
@@ -76,12 +76,12 @@
       mimeType: types + '.sheet',
     });
     const a = document.createElement('a');
-    a.download = `${title}_${LsmData.day()}.xlsx`;
+    a.download = `${title}_${date}.xlsx`;
     a.href = URL.createObjectURL(blob);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 15000);
   }
-  async function read(file) {
+  async function read(file, schema) {
     if (!/\.xlsx$/i.test(file.name)) throw Error('请选择 .xlsx 格式的 Excel 文件。');
     if (file.size > 10 * 1024 * 1024) throw Error('文件超过 10 MB，请分批导入。');
     const zip = await JSZip.loadAsync(file);
@@ -174,9 +174,11 @@
       result.push(rec);
     }
     const columns = Object.values(headers || {});
-    const required = ['活动代码', '供应商代码', '物料号', '赠品编号', '禁发原因'];
-    if (columns.length !== required.length || required.some((name) => !columns.includes(name)))
-      throw Error('请使用活动赠品黑名单导入模板，保留活动代码、供应商代码、物料号、赠品编号和禁发原因五列。');
+    const required = schema?.headers ?? ['活动代码', '供应商代码', '物料号', '赠品编号', '禁发原因'];
+    const allowed = [...required, ...(schema?.optionalHeaders ?? [])];
+    if (new Set(columns).size !== columns.length || columns.some(name=>!allowed.includes(name)) ||
+        required.some((name) => !columns.includes(name)))
+      throw Error(schema?.message ?? '请使用活动赠品黑名单导入模板，保留活动代码、供应商代码、物料号、赠品编号和禁发原因五列。');
     if (!result.length) throw Error('没有可导入的数据行。');
     return result;
   }
