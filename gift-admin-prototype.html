@@ -2120,7 +2120,10 @@
           <span>配置中心</span>
         </div>
       </div>
-      <nav class="nav grouped-nav" aria-label="后台导航"><details class="menu-group"><summary>CSM管理后台</summary><div class="menu-children"><a class="menu-link" href="brand-gift-management.html?v=297">品牌方赠品管理</a><a class="menu-link" href="csm-selection.html?v=301">活动选品</a><a class="menu-link" href="csm-selection.html?view=review&amp;v=301">品牌方赠品确认</a><a class="menu-link" href="brand-management.html?v=269">赠品品牌商</a><a class="menu-link" href="csm-activity-management.html">活动管理</a></div></details><details class="menu-group"><summary>IDream管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=activityManage">IDream活动管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=giftBinding">活动绑定赠品管理</a><a class="menu-link" href="activity-expiry-reminder.html">活动到期提醒</a><details class="allocation-submenu" open><summary>首发量管理</summary><a class="menu-link" href="gift-admin-prototype.html?menu=firstAllocation">库存导入管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=inventoryPrecheck">区域配额预检</a></details><a class="menu-link" href="gift-admin-prototype.html?menu=crossBorder">跨境订单录入管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=receipts">小票识别管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=banner">会员服务轮播图管理</a></div></details><details class="menu-group"><summary>elearning管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=aiQuery">AI扫码识别查询</a><a class="menu-link" href="gift-admin-prototype.html?menu=bdQuota">BD渠道妈妈粉月度配额管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=privacy">隐私条款管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=fsgStores">FSG门店查询</a></div></details><details class="menu-group"><summary>TNT管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=reports">质检报告管理</a></div></details>
+      <nav class="nav grouped-nav" aria-label="后台导航"><details class="menu-group"><summary>CSM管理后台</summary><div class="menu-children"><a class="menu-link" href="brand-gift-management.html?v=297">品牌方赠品管理</a><a class="menu-link" href="csm-selection.html?v=301">活动选品</a><a class="menu-link" href="csm-selection.html?view=review&amp;v=301">品牌方赠品确认</a><a class="menu-link" href="brand-management.html?v=269">赠品品牌商</a><a class="menu-link" href="csm-activity-management.html">活动管理</a></div></details><details class="menu-group"><summary>IDream管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=activityManage">IDream活动管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=giftBinding">活动绑定赠品管理</a><a class="menu-link" href="activity-expiry-reminder.html">活动到期提醒</a><details class="allocation-submenu" open><summary>首发量管理</summary><a class="menu-link" href="gift-admin-prototype.html?menu=firstAllocation">库存导入管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=inventoryPrecheck">区域配额预检</a></details><a class="menu-link" href="gift-admin-prototype.html?menu=crossBorder">跨境订单录入管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=receipts">小票识别管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=banner">会员服务轮播图管理</a></div></details><details class="menu-group"><summary>elearning管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=aiQuery">AI扫码识别查询</a><a class="menu-link" href="gift-admin-prototype.html?menu=bdQuota">BD渠道妈妈粉月度配额管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=privacy">隐私条款管理</a><a class="menu-link" href="gift-admin-prototype.html?menu=fsgStores">FSG门店查询</a>
+              <a class="menu-link" href="gift-admin-prototype.html?menu=newUserAccount">无人门店账号管理</a>
+              <a class="menu-link" href="gift-admin-prototype.html?menu=storeApprovers">审批人管理</a>
+              <a class="menu-link" href="gift-admin-prototype.html?menu=regionalStoreAccount">区域无人门店账号管理</a></div></details><details class="menu-group"><summary>TNT管理后台</summary><div class="menu-children"><a class="menu-link" href="gift-admin-prototype.html?menu=reports">质检报告管理</a></div></details>
         <details class="menu-group" open><summary>LSM管理后台</summary><div class="menu-children">
           <a class="menu-link" href="gift-admin-prototype.html?menu=lsmDispatch">一键下发物流</a>
           <a class="menu-link" href="gift-admin-prototype.html?menu=lsmWhitelist">白名单管理</a>
@@ -2294,6 +2297,9 @@
           </section>
 
           <section class="page" id="bdQuotaPage"></section>
+          <section class="page store-page" id="newUserAccountPage" aria-label="无人门店账号管理"></section>
+          <section class="page store-page" id="storeApproversPage" aria-label="审批人管理"></section>
+          <section class="page store-page" id="regionalStoreAccountPage" aria-label="区域无人门店账号管理"></section>
           <section class="page" id="fsgStoresPage">
             <div class="panel">
               <div class="toolbar fsg-toolbar">
@@ -4322,8 +4328,9 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       }
     }
 
+    const storePages = ["newUserAccount", "storeApprovers", "regionalStoreAccount"];
     function initialPageFromUrl() {
-      const allowedPages = new Set(["lsmDispatch","lsmWhitelist","lsmBlacklist","inventoryPrecheck","giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "library", "activity", "activityManage", "fsgStores", "banner", "privacy", "privacyRecords", "reports", "reportLogs"]);
+      const allowedPages = new Set([...storePages, "lsmDispatch","lsmWhitelist","lsmBlacklist","inventoryPrecheck","giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "library", "activity", "activityManage", "fsgStores", "banner", "privacy", "privacyRecords", "reports", "reportLogs"]);
       const params = new URLSearchParams(window.location.search);
       const queryPage = params.get("menu") || params.get("nav") || params.get("page");
       const hashPage = window.location.hash.replace(/^#/, "");
@@ -4354,6 +4361,9 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
         activityManage: ["系统首页", "活动管理"],
         giftBinding: ["系统首页", "活动绑定赠品管理"],
         firstAllocation: ["系统首页", "首发量管理"],
+        newUserAccount: ["系统首页", "elearning管理后台", "无人门店账号管理"],
+        storeApprovers: ["系统首页", "elearning管理后台", "审批人管理"],
+        regionalStoreAccount: ["系统首页", "elearning管理后台", "区域无人门店账号管理"],
         fsgStores: ["系统首页", "FSG门店查询"],
         banner: ["系统首页", "会员服务轮播图管理"],
         privacy: ["系统首页", "隐私条款管理", "隐私条款维护"],
@@ -4363,7 +4373,7 @@ document.addEventListener('click',e=>{const tab=e.target.closest('[data-cross-ta
       };
       const path = breadcrumbPaths[name] || breadcrumbPaths.library;
       $("#breadcrumb").innerHTML = `${path.slice(0, -1).join(" / ")} / <strong id="pageTitle">${path[path.length - 1]}</strong>`;
-      const isReportArea = ["lsmDispatch","lsmWhitelist","lsmBlacklist","inventoryPrecheck","giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
+      const isReportArea = [...storePages, "lsmDispatch","lsmWhitelist","lsmBlacklist","inventoryPrecheck","giftBinding","firstAllocation","aiQuery","crossBorder","receipts", "bdQuota", "giftBinding", "firstAllocation", "activityManage", "fsgStores", "reports", "reportLogs", "privacy", "privacyRecords"].includes(name);
       $(".workspace").classList.toggle("reports-mode", isReportArea);
       if (isReportArea) {
         $("#previewSeg").style.display = "none";
@@ -4963,6 +4973,20 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
     renderReportTable();
     const initialPage = initialPageFromUrl();
     switchPage(initialPage);
+    if (storePages.includes(initialPage) || initialPage === 'fsgStores') {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'assets/store-accounts/v307/style.css?v=307';
+      document.head.append(css);
+      const files = ['selection/jszip.min', 'lsm/excel', 'store-accounts/v307/core', 'store-accounts/v307/app'];
+      for (const file of files) {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = 'assets/' + file + '.js?v=303';
+        script.onerror = () => toast('账号管理资源加载失败，请刷新重试。');
+        document.body.append(script);
+      }
+    }
     const lsmHost = document.querySelector('.lsm-page.active');
     if (lsmHost) {
       document.title = `${lsmHost.getAttribute('aria-label')} · LSM管理后台`;
