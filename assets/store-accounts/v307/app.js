@@ -36,7 +36,7 @@
     return next;
   }
   let state, records, recordsDay;
-  let page = 1, size = 10, query = {}, selectedIds = new Set(), approverQuery = {};
+  let page = 1, size = 10, query = {}, selectedIds = new Set(), approverQuery = {}, accountTab = 'accounts';
   function refreshRecords() {
     state = readState();
     recordsDay=D.day();
@@ -95,7 +95,7 @@
     const previousMenu=activeMenu,previousArea=area;
     if (host && !contacts) {
       const grid = $s('.sa-grid');
-      positions.set(viewKey(),{query,page,size,left:grid.scrollLeft,top:grid.scrollTop});
+      positions.set(viewKey(),{query,page,size,left:grid.scrollLeft,top:grid.scrollTop,tab:accountTab});
     }
     observer?.disconnect();
     dialog.close();
@@ -143,6 +143,7 @@
     const saved=positions.get(viewKey());
     page=saved?.page || 1;
     size=saved?.size || 10;
+    accountTab=regional?(saved?.tab||'accounts'):'accounts';
     query=saved?.query || {};
     mountAccounts();
     if (saved) {
@@ -413,6 +414,10 @@
   const regionalFields = fields
     .filter(([key])=>!['campaign','user','gift','coverage'].includes(key))
     .map(field=>field[0]==='created'?['created','开启时间','date']:field);
+  const regionalDailyFields = regionalFields
+    .flatMap(field=>field[0]==='created'
+      ? [['createdFrom','开启时间开始','date'],['createdTo','开启时间结束','date']]
+      : [field]);
   function pageRows(list) { return list.slice((page-1)*size,page*size); }
   function updateSelectionTools() {
     const count=$s('[data-selected-count]');
@@ -427,7 +432,8 @@
     }
   }
   function mountAccounts() {
-    const searchFields = regional ? regionalFields : fields;
+    const dailyTab = regional && accountTab==='daily';
+    const searchFields = dailyTab ? regionalDailyFields : regional ? regionalFields : fields;
     const displayColumns = regional ? regionalColumns : headquartersColumns;
     host.innerHTML = `<form class="sa-search" autocomplete="off">
       <fieldset><legend>条件查询</legend><div class="sa-fields">
@@ -436,7 +442,7 @@
         ['area','city'].includes(type)?`<select name="${key}"><option value="">全部${label}</option></select>`:
         Array.isArray(type)?
         `<select name="${key}"><option value="">${['audit','daily','coverage'].includes(key)?'全部':'请选择'}</option>${options(type)}</select>`:
-        `<input name="${key}" placeholder="${label}" type="${type||'text'}">`}</label>`).join('')}
+        `<input name="${key}" placeholder="${label}" type="${type||'text'}" value="${key==='createdFrom'||key==='createdTo'?D.day():''}">`}</label>`).join('')}
       <input type="hidden" name="daily" value="">
       <div class="sa-search-actions">
         <button type="submit" class="sa-blue">${icon('search')}查询</button>
@@ -464,6 +470,47 @@
     </div>
     <div class="sa-scroll"><input type="range" min="0" value="0" aria-label="左右滚动账号列表"></div>
     <div class="sa-paging" aria-label="分页"></div>`;
+    if(regional) {
+      const tablist=document.createElement('div');
+      tablist.className='sa-account-tabs';
+      tablist.setAttribute('role','group');
+      tablist.setAttribute('aria-label','账号列表类型');
+      for(const [tab,label] of [['accounts','账号管理'],['daily','当日新增账号']]) {
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='sa-account-tab';
+        button.dataset.accountTab=tab;
+        button.setAttribute('aria-pressed',String(accountTab===tab));
+        button.textContent=label;
+        tablist.append(button);
+      }
+      host.prepend(tablist);
+      host.querySelectorAll('[data-account-tab]').forEach(button=>{
+        button.onclick=()=>{
+          const nextTab=button.dataset.accountTab;
+          if(nextTab===accountTab) return;
+          accountTab=nextTab;
+          query=nextTab==='daily'
+            ? {region:area,daily:'是',createdFrom:D.day(),createdTo:D.day()}
+            : {region:area};
+          selectedIds.clear();
+          page=1;
+          mountAccounts();
+        };
+        button.onkeydown=e=>{
+          if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+          e.preventDefault();
+          const tabs=[...host.querySelectorAll('[data-account-tab]')];
+          const current=tabs.indexOf(button);
+          const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:
+            (current+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
+          tabs[index].click();
+          host.querySelector('[data-account-tab][aria-pressed="true"]').focus();
+        };
+      });
+      const dailyButton=$s('[data-today-added]');
+      if(dailyButton) dailyButton.remove();
+    }
     const grid = $s('.sa-grid'), slider = $s('.sa-scroll input');
     const alignScroll = ()=>{
       const max = grid.scrollWidth - grid.clientWidth;
@@ -479,10 +526,12 @@
     observer.observe($s('.sa-accounts'));
     const form = $s('.sa-search');
     const created = form.elements.created;
-    created.oninput=()=>{ form.elements.daily.value=''; };
+    if(created) created.oninput=()=>{ form.elements.daily.value=''; };
     const clear = ()=>{
-      form.elements.daily.value='';
-      query = regional?{region:area}:{};
+      form.elements.daily.value=dailyTab?'是':'';
+      query = regional
+        ? (dailyTab?{region:area,daily:'是',createdFrom:D.day(),createdTo:D.day()}:{region:area})
+        : {};
       selectedIds.clear();
       page = 1;
       $s('.sa-issue').textContent = '';
@@ -494,7 +543,8 @@
       queueMicrotask(rebuildLocationOptions);
     };
     $s('.sa-empty button').onclick=()=>form.reset();
-    $s('[data-today-added]').onclick=()=>{
+    const todayAddedButton=$s('[data-today-added]');
+    if(todayAddedButton) todayAddedButton.onclick=()=>{
       refreshRecords();
       for(const field of form.querySelectorAll('input[name],select[name]')) {
         if(field.name!=='region') field.value='';
@@ -513,10 +563,17 @@
       e.preventDefault();
       if (recordsDay!==D.day()) refreshRecords();
       const data = Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
-      if(regional) data.region=area;
+      if(regional) {
+        data.region=area;
+        data.daily=dailyTab?'是':'';
+      }
       const error = D.rangeError(data.start,data.end,true);
       $s('.sa-issue').textContent=error;
       if (error) return form.elements.end.focus();
+      if(data.createdFrom && data.createdTo && data.createdFrom>data.createdTo) {
+        $s('.sa-issue').textContent='开启时间结束日期不能早于开始日期';
+        return form.elements.createdTo.focus();
+      }
       query = data;
       selectedIds.clear();
       page = 1;
@@ -541,6 +598,10 @@
       form.elements.city.innerHTML='<option value="">全部城市</option>'+options(cities,selectedCity);
     };
     rebuildLocationOptions();
+    for(const [key,value] of Object.entries(query)) {
+      const field=form.elements.namedItem(key);
+      if(field) field.value=value;
+    }
     for(const key of ['area','city']) if(query[key]) form.elements[key].value=query[key];
     rebuildLocationOptions();
     form.elements.region.onchange=()=>{
