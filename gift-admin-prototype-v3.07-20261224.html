@@ -4976,10 +4976,10 @@ function receiptCrossComparisonPanel(r,original){const value=original?r.original
     if (storePages.includes(initialPage) || initialPage === 'fsgStores') {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'assets/store-accounts/v307/style.css?v=307';
+      css.href = 'assets/store-accounts/v307/style.css?v=310';
       document.head.append(css);
       const files = [['selection/jszip.min','303'], ['lsm/excel','303'],
-        ['store-accounts/v307/core','309'], ['store-accounts/v307/app','309']];
+        ['store-accounts/v307/core','310'], ['store-accounts/v307/app','310']];
       for (const [file,version] of files) {
         const script = document.createElement('script');
         script.async = false;

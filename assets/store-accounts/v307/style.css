@@ -44,6 +44,11 @@
 .sa-search-actions { display:flex; grid-column:1/-1; gap:8px; align-items:center; justify-content:flex-end; }
 .sa-search-actions button { height:36px; white-space:nowrap; padding:0 11px; font-size:14px; }
 .sa-search-actions [data-export] { border-color:#97b9db; color:var(--sa-blue); }
+.sa-account-tabs { display:flex; align-items:stretch; gap:2px; margin:0 0 12px; border-bottom:1px solid var(--sa-line); }
+.store-page .sa-account-tab { min-width:112px; height:40px; padding:0 16px; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; color:var(--sa-muted); font-size:15px; }
+.store-page .sa-account-tab[aria-pressed="true"] { border-bottom-color:var(--sa-blue); color:var(--sa-blue); font-weight:600; }
+.store-page .sa-account-tab:focus-visible { outline-offset:-2px; }
+.sa-account-panel { min-width:0; }
 .sa-search.sa-approver-search .sa-fields { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .sa-search.sa-approver-search .sa-search-actions { justify-content:flex-end; }
 .sa-tools { display:flex; gap:9px; align-items:center; flex-wrap:wrap; color:var(--sa-muted); font-size:13px; margin:10px 0; }

@@ -162,6 +162,8 @@
       && (!q.start || (r.start && r.start >= q.start))
       && (!q.end || (r.end && r.end <= q.end))
       && (!q.created || r.created.startsWith(q.created))
+      && (!q.createdFrom || String(r.created||'').slice(0,10) >= q.createdFrom)
+      && (!q.createdTo || String(r.created||'').slice(0,10) <= q.createdTo)
       && (matches(r.login,q.user) || matches(r.userCode,q.user) || matches(r.store,q.user))
       && matches(r.code,q.code) && matches(r.gift,q.gift) && matches(r.mobile || r.phone,q.phone));
   }
