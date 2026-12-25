@@ -164,7 +164,7 @@ const Selection = (() => {
     supplierCode: 'SUP-' + (2080 + photo),
     shipper: photo % 3 === 1 ? '顺丰' : supplier,
     shipperCode: '00' + (81200 + photo),
-    status: '已上架',
+    status: '有效',
     rsp,
     cost: Math.round(rsp * 0.46),
     available: 2500,
@@ -177,7 +177,7 @@ const Selection = (() => {
     supplier: sfAccount,
     shipper: sfAccount,
     shipperCode: '00062011',
-    status: '已上架',
+    status: '有效',
     updated: '2026-12-15 09:00',
     rsp: 89,
     cost: 35,
@@ -216,14 +216,14 @@ const Selection = (() => {
     supplierCode: 'SUP-00' + i,
     shipper: i % 2 ? '好孩子' : '顺丰',
     shipperCode: 'SHIP-00' + i,
-    status: i === 3 ? '已下架' : '已上架',
+    status: i === 3 ? '无效' : '有效',
     image:
       'data:image/svg+xml;charset=utf-8,' +
       encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#eff6fc"/><text x="120" y="125" text-anchor="middle" font-size="22" fill="#26528c">${name}</text></svg>`,
       ),
   }));
-  // Example of a batch import saved off-shelf until the brand supplies a photo.
+  // Example of a batch import that starts inactive and can be activated without a photo.
   const missingPhotoGift = {
     id: 'demo-lunch-box',
     name: '儿童分格餐盒',
@@ -232,7 +232,7 @@ const Selection = (() => {
     supplier: '好孩子',
     shipper: '好孩子',
     shipperCode: '00812601',
-    status: '已下架',
+    status: '无效',
     updated: '2026-12-17 10:00',
     rsp: 89,
     cost: 36,
@@ -264,6 +264,8 @@ const Selection = (() => {
     return gifts.map((g) => ({
       ...g,
       ...sampleSupply(g),
+      // Normalize old local saves without rewriting the library or historical selections.
+      status: g.status === '已上架' ? '有效' : g.status === '已下架' ? '无效' : g.status,
       created: g.created || samples.get(g.id)?.updated || '',
       productType: productType(g),
       direct: g.direct || (g.shipper && g.shipperCode ? '是' : '否'),
@@ -481,8 +483,12 @@ const Selection = (() => {
     const delivery = ['shipper', 'material', 'materialOwner'];
     for (const l of lines(p)) {
       const g = live.get(l.gift.id);
-      if (g?.status !== '已上架' || g.supplier !== l.gift.supplier || Object.keys(l.checks).length) continue;
+      if (g?.status !== '有效' || g.supplier !== l.gift.supplier || Object.keys(l.checks).length) continue;
       const defaults = brandDefaults(g);
+      if (!image(l.gift) && image(g)) {
+        l.gift.image = image(g);
+        l.gift.extraImages = [...(g.extraImages || [])];
+      }
       // Required prices can no longer be entered on old copied or cleared drafts.
       for (const key of ['cost', 'rsp']) {
         if (!validNumber(key, l[key]) && validNumber(key, defaults[key])) l[key] = defaults[key];
@@ -889,8 +895,8 @@ const Selection = (() => {
     if (!lines(p).length) list.push({ msg: '请至少在一个坎级添加赠品' });
     for (const l of lines(p)) {
       const missing = issue(l);
-      if (!previous?.lines[l.id] && !live.some((g) => g.id === l.gift.id && g.status === '已上架'))
-        missing.push('已下架或已从赠品库移除，请从坎级移除');
+      if (!previous?.lines[l.id] && !live.some((g) => g.id === l.gift.id && g.status === '有效'))
+        missing.push('赠品无效或已从赠品库移除，请从坎级移除');
       if (missing.length)
         list.push({
           id: l.id,

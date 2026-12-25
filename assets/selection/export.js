@@ -37,6 +37,14 @@ const SelectionExport = (() => {
   const numeric = (v) => (D.present(v) && Number.isFinite(+v) ? +v : '');
   const formula = (f, v) => ({ f, v });
   function metadata(plans) {
+    const detailColumns = [
+      '活动名称', '对应坎级', '发货物料号', '供应商', '发货商', '美素赠品名称', '赠品图片',
+      '含税采购价', '可用数量', '预估数量', '预估金额', '零售价 RSP', '产品类型', '型号',
+      '供应商物料号', '赠品原名', '备注', '活动代码', '备货记录 ID', '物料号归属',
+    ];
+    const cost = detailColumns.indexOf('含税采购价'),
+      qty = detailColumns.indexOf('预估数量'),
+      amount = detailColumns.indexOf('预估金额');
     const groups = new Map(),
       config = [],
       summary = [];
@@ -52,23 +60,25 @@ const SelectionExport = (() => {
           stop = start + subset.length - 1;
         const sum = D.stats(subset);
         const sheet = `'${name.replaceAll("'", "''")}'!`;
+        const sumColumn = (i) => `SUM(${sheet}${col(i)}${start}:${col(i)}${stop})`;
         summary.push([
           name,
           label,
           p.code,
           p.status,
           supplier,
-          formula(`SUM(${sheet}K${start}:K${stop})`, sum.qty),
-          formula(`SUM(${sheet}L${start}:L${stop})`, sum.amount),
+          formula(sumColumn(qty), sum.qty),
+          formula(sumColumn(amount), sum.amount),
           sum.missing ? '部分明细金额未齐' : '',
         ]);
         for (const l of subset) {
           const row = bucket.length + 4,
+            priceRef = col(cost) + row,
+            qtyRef = col(qty) + row,
             all = D.uses(p, l.id);
           bucket.push([
             label,
             all.map(({ t }) => t.n + ' 听礼').join('\n'),
-            D.legacyGiftCode(l.gift),
             l.material,
             supplier,
             l.shipper,
@@ -77,7 +87,7 @@ const SelectionExport = (() => {
             numeric(l.cost),
             numeric(l.available),
             numeric(l.qty),
-            formula(`IF(COUNT(I${row},K${row})=2,ROUND(I${row}*K${row},2),"")`, D.amount(l)),
+            formula(`IF(COUNT(${priceRef},${qtyRef})=2,ROUND(${priceRef}*${qtyRef},2),"")`, D.amount(l)),
             numeric(l.rsp),
             D.productType(l.gift),
             l.gift.model,
@@ -94,11 +104,8 @@ const SelectionExport = (() => {
         config.push([
           label,
           p.code,
-          p.brand,
-          p.channel || '',
           t.n,
           l.alias,
-          D.legacyGiftCode(l.gift),
           l.shipper,
           l.material,
           l.id,
@@ -132,45 +139,19 @@ const SelectionExport = (() => {
     for (const [name, rows] of groups)
       sheets.push({
         name,
-        cols: [
-          '活动名称',
-          '对应坎级',
-          '历史赠品编码',
-          '发货物料号',
-          '供应商',
-          '发货商',
-          '美素赠品名称',
-          '赠品图片',
-          '含税采购价',
-          '可用数量',
-          '预估数量',
-          '预估金额',
-          '零售价 RSP',
-          '产品类型',
-          '型号',
-          '供应商物料号',
-          '赠品原名',
-          '备注',
-          '活动代码',
-          '备货记录 ID',
-          '物料号归属',
-        ],
-        widths: [30, 35, 20, 21, 16, 16, 32, 17, 17, 14, 14, 19, 17, 20, 20, 22, 34, 30, 28, 30, 18],
+        cols: detailColumns,
+        widths: [30, 35, 21, 16, 16, 32, 17, 17, 14, 14, 19, 17, 20, 20, 22, 34, 30, 28, 30, 18],
         rows,
-        totals: [10, 11],
-        prices: [8, 11, 12],
-        pictures: true,
+        totals: [qty, amount],
+        prices: [cost, amount, detailColumns.indexOf('零售价 RSP')],
       });
     sheets.push({
       name: '活动配置明细',
       cols: [
         '活动名称',
         '活动代码',
-        '品牌',
-        '渠道',
         '坎级（听）',
         '展示名称',
-        '历史赠品编码',
         '发货商',
         '发货物料号',
         '备货记录 ID',
@@ -180,7 +161,7 @@ const SelectionExport = (() => {
         '美素产品品牌',
         '阶段',
       ],
-      widths: [30, 28, 20, 16, 15, 35, 18, 16, 21, 31, 17, 17, 18, 30, 28],
+      widths: [30, 28, 15, 35, 16, 21, 31, 17, 17, 18, 30, 28],
       rows: config,
       totals: [],
       prices: [],
@@ -294,6 +275,7 @@ const SelectionExport = (() => {
     for (const [index, s] of sheets.entries()) {
       const n = index + 1,
         end = col(s.cols.length - 1),
+        imageCol = s.cols.indexOf('赠品图片'),
         last = s.rows.length + 3;
       const drawings = [],
         links = [];
@@ -316,11 +298,11 @@ const SelectionExport = (() => {
         body += row(
           idx + 4,
           data,
-          s.pictures ? Math.max(65, String(data[1]).split('\n').length * 18) : 42,
+          imageCol >= 0 ? Math.max(65, String(data[1]).split('\n').length * 18) : 42,
           (j, v) => (s.prices.includes(j) ? 3 : typeof v === 'number' || v?.f ? 4 : 0),
         );
-        if (s.pictures) {
-          const gift = data[7].image,
+        if (imageCol >= 0) {
+          const gift = data[imageCol].image,
             src = D.image(gift);
           if (!src) continue;
           if (!images.has(src)) {
@@ -330,7 +312,7 @@ const SelectionExport = (() => {
           }
           links.push(['image', '../' + images.get(src)]);
           drawings.push(
-            `<xdr:oneCellAnchor><xdr:from><xdr:col>7</xdr:col><xdr:colOff>171450</xdr:colOff><xdr:row>${idx + 3}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="742950" cy="742950"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${links.length}" name="${esc(gift.name)}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${links.length}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`,
+            `<xdr:oneCellAnchor><xdr:from><xdr:col>${imageCol}</xdr:col><xdr:colOff>171450</xdr:colOff><xdr:row>${idx + 3}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="742950" cy="742950"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${links.length}" name="${esc(gift.name)}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${links.length}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`,
           );
         }
       }
