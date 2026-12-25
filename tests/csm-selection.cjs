@@ -203,8 +203,12 @@ const supply = (r) => supplyKeys.map((k) => r[k]);
 const catalog = D.library();
 const demo = catalog.find((g) => g.shipperCode === '00812601');
 assert.ok(demo && catalog.slice(0, 6).includes(demo));
-assert.equal(demo.status, '已下架');
+assert.equal(demo.status, '无效');
 assert.deepEqual(D.images(demo), []);
+const oldStatuses = catalog.map((g) => ({ ...g, status: g.status === '有效' ? '已上架' : '已下架' }));
+store.set('brand-gifts-v1', JSON.stringify(oldStatuses));
+assert.deepEqual(D.library(), catalog);
+assert.deepEqual(JSON.parse(store.get('brand-gifts-v1')), oldStatuses);
 const priorLibrary = catalog.filter((g) => g.id !== demo.id);
 store.set('brand-gifts-v1', JSON.stringify(priorLibrary));
 assert.deepEqual(D.library(), catalog);
@@ -214,7 +218,29 @@ store.set('brand-gifts-v1', JSON.stringify([completed, ...priorLibrary]));
 assert.deepEqual(D.library().filter((g) => g.id === demo.id), [completed]);
 store.delete('brand-gifts-v1');
 console.log('PASS missing photo example, existing library and saved photo');
-const active = catalog.filter((r) => r.status === '已上架');
+{
+  const enabled = { ...demo, status: '有效' };
+  store.set('brand-gifts-v1', JSON.stringify([enabled, ...priorLibrary]));
+  const draft = D.plan(activity, '2026-12');
+  D.selectGifts(draft, draft.tiers[0], [D.library().find((g) => g.id === demo.id && g.status === '有效')]);
+  const line = D.lines(draft)[0];
+  line.qty = '5';
+  assert.match(D.problems(draft)[0].msg, /主图/);
+  const filled = { ...enabled, image: 'front.jpg', extraImages: ['side.jpg'] };
+  for (const other of [{ ...filled, status: '无效' }, { ...filled, supplier: 'Friso' }]) {
+    D.prefillDraft(draft, new Map([[demo.id, other]]));
+    assert.deepEqual(D.images(line.gift), []);
+  }
+  store.set('brand-gifts-v1', JSON.stringify([filled, ...priorLibrary]));
+  D.prefillDraft(draft);
+  assert.deepEqual(D.images(line.gift), ['front.jpg', 'side.jpg']);
+  assert.deepEqual(D.problems(draft), []);
+  D.prefillDraft(draft, new Map([[demo.id, { ...filled, image: 'new.jpg' }]]));
+  assert.equal(D.image(line.gift), 'front.jpg');
+  store.delete('brand-gifts-v1');
+  console.log('PASS active gifts without photos can be selected and missing draft photos filled later');
+}
+const active = catalog.filter((r) => r.status === '有效');
 const allGifts = D.plan(activity, '2026-12');
 D.selectGifts(allGifts, allGifts.tiers[0], active);
 assert.equal(active.length, 61);
@@ -284,7 +310,7 @@ for (const state of [{ status: '确认中' }, { status: '确认通过' }, { vers
   assert.equal(D.lines(prior)[0].cost, '');
 }
 row.cost = '';
-for (const override of [{ status: '已下架' }, { supplier: '顺丰' }, { id: 'BG00000026' }]) {
+for (const override of [{ status: '无效' }, { supplier: '顺丰' }, { id: 'BG00000026' }]) {
   store.set('brand-gifts-v1', JSON.stringify([{ ...brandGift, ...override }]));
   D.prefillDraft(current);
   assert.equal(row.cost, '');
@@ -328,7 +354,7 @@ assert.equal(D.supplyBalance({qty: '1', available: 0}), -1);
 assert.equal(D.supplyBalance({qty: '20', available: '20'}), 0);
 for (const qty of ['0', '-1', '1.5', '']) assert.equal(D.supplyBalance({qty, available: '1'}), null);
 assert.equal(D.supplyBalance({qty: '50', available: ''}), null);
-const baseGift = { ...brandGift, image: 'base', direct: '是', status: '已上架', cost: '19.80' };
+const baseGift = { ...brandGift, image: 'base', direct: '是', status: '有效', cost: '19.80' };
 const priorLine = { ...D.makeLine(baseGift), qty: 120, memo: '独立备注', cost: '10.10', rsp: '38' };
 const changedLine = { ...priorLine, available: '0', shipper: '顺丰', materialOwner: 'sf', material: 'SF-123',
   gift: { ...priorLine.gift, name: '新名称', model: 'X1', supplierCode: 'OEM23', image: 'new', extraImages: ['2','3'] } };

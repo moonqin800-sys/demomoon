@@ -214,12 +214,12 @@ const BrandUpload = (() => {
     const count = batch.reduce((n, r) => n + r.pictures.filter(Boolean).length, 0);
     const missing = batch.filter((r) => !r.pictures[0]).length;
     $('#batchCount').textContent =
-      `共 ${batch.length} 款，已匹配 ${count} 张图片${missing ? '，' + missing + ' 款缺图将下架保存' : ''}${invalid ? '，' + invalid + ' 行需处理' : ''}`;
+      `共 ${batch.length} 款，已匹配 ${count} 张图片${missing ? '，' + missing + ' 款缺图，将保存为无效' : ''}${invalid ? '，' + invalid + ' 行需处理' : ''}`;
     save.disabled = !batch.length || !!invalid;
   }
   function renderRow(row, i, photos) {
     const { record: r, pictures, problem } = row;
-    return `<tr><td>${esc(row.row)}</td><td>${esc(r.name)}<div class="sub">${esc(r.model)} · ${esc(r.productType)}</div></td><td>${esc(r.shipperCode || '—')}<div class="sub">${esc(r.shipper || '业务补充')}</div></td><td><div class="batch-pictures">${pictures.map((photo, k) => `<div class="image-pair"><span class="pic-label">${k ? '附图' + k : '主图'}</span>${photo ? `<img class="thumb" tabindex="0" role="button" data-show="${i}" data-slot="${k}" alt="预览${esc(photo.name)}" src="${photo.src}">` : '<span class="empty-photo"></span>'}<select data-preview="${i}" data-slot="${k}" aria-label="第${esc(row.row)}行${k ? '附图' + k : '主图'}"><option value="">${k ? '不上传' : '请选择对应主图'}</option>${photos.map((p, j) => `<option value="${j}" ${photo === p ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`).join('')}</div></td><td>${problem ? `<div class="match-error">${esc(problem)}</div>` : ''}${photoIssue(row) ? `<div class="match-error">${photoIssue(row)}</div>` : ''}${!problem && !photoIssue(row) ? pictures[0] ? '资料完整' : '<span class="missing">缺图 · 下架保存</span>' : '' }</td></tr>`;
+    return `<tr><td>${esc(row.row)}</td><td>${esc(r.name)}<div class="sub">${esc(r.model)} · ${esc(r.productType)}</div></td><td>${esc(r.shipperCode || '—')}<div class="sub">${esc(r.shipper || '业务补充')}</div></td><td><div class="batch-pictures">${pictures.map((photo, k) => `<div class="image-pair"><span class="pic-label">${k ? '附图' + k : '主图'}</span>${photo ? `<img class="thumb" tabindex="0" role="button" data-show="${i}" data-slot="${k}" alt="预览${esc(photo.name)}" src="${photo.src}">` : '<span class="empty-photo"></span>'}<select data-preview="${i}" data-slot="${k}" aria-label="第${esc(row.row)}行${k ? '附图' + k : '主图'}"><option value="">${k ? '不上传' : '请选择对应主图'}</option>${photos.map((p, j) => `<option value="${j}" ${photo === p ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`).join('')}</div></td><td>${problem ? `<div class="match-error">${esc(problem)}</div>` : ''}${photoIssue(row) ? `<div class="match-error">${photoIssue(row)}</div>` : ''}${!problem && !photoIssue(row) ? pictures[0] ? '资料完整' : '<span class="missing">缺图 · 保存为无效</span>' : '' }</td></tr>`;
   }
   async function previewBatch() {
     const token = ++round;
@@ -324,7 +324,7 @@ const BrandUpload = (() => {
     $('#filters').reset();
     query();
     const pending = saved.filter(missingImage).length;
-    notify(`已上架 ${saved.length - pending} 款赠品${pending ? '，另有 ' + pending + ' 款缺图，已下架保存' : ''}`);
+    notify(`已保存 ${saved.length} 款赠品${pending ? '，其中 ' + pending + ' 款缺图，已设为无效' : ''}`);
     dialog.close();
   };
   return { columns, identity, validate, prepareEditor, initPictures, getPictures };

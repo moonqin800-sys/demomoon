@@ -53,7 +53,7 @@ async function saveGifts(records, { id, statusOnly = false, button, error }) {
       supplier: owner,
       // This storage key survives material changes and is never a business code.
       id: id || Selection.uid(),
-      status: statusOnly ? record.status : original?.status || (Selection.images(record).length ? '已上架' : '已下架'),
+      status: statusOnly ? record.status : original?.status || (Selection.images(record).length ? '有效' : '无效'),
       created: original ? original.created : updated,
       updated,
     }));
@@ -125,13 +125,14 @@ function query() {
   page = Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)));
   render();
 }
+const nextGiftStatus = (r) => r.status === '有效' ? '无效' : '有效';
 const missingImage = (g) => !Selection.images(g).length;
 function renderSummary(results) {
   const missing = results.filter(missingImage).length;
   const noNumber = results.filter((r) => !r.shipperCode).length;
   $('#summary').innerHTML = `
     <div><strong>${results.length}</strong>赠品总数</div>
-    <div><strong class="published">${results.filter((r) => r.status === '已上架').length}</strong>已上架</div>
+    <div><strong class="published">${results.filter((r) => r.status === '有效').length}</strong>有效</div>
     <button id="missingLink" class="${missing ? 'has-missing' : ''}" title="点击筛选缺图赠品" aria-pressed="${$('#filters').elements.missing.value === 'yes'}"><strong class="${missing ? 'missing' : ''}">${missing}</strong>缺少产品图</button>
     <div><strong class="${noNumber ? 'missing' : ''}">${noNumber}</strong>缺少物料号</div>`;
   $('#missingLink').onclick = () => {
@@ -180,9 +181,9 @@ function render() {
       .map((r) => `<tr><td class="material-no">${r.shipperCode ? esc(r.shipperCode) : '<span class="missing">未填写</span>'}</td>
   <td><div class="gift-name">${missingImage(r) ? missingCover(r) : `<button type="button" class="gift-cover" data-act="photos" data-id="${esc(r.id)}" aria-label="预览${esc(r.name)}的${Selection.images(r).length}张图片"><img class="thumb" src="${esc(Selection.image(r))}" alt="${esc(r.name)}">${Selection.images(r).length > 1 ? `<span>${Selection.images(r).length} 张</span>` : ''}</button>`}<span>${esc(r.name)}</span></div></td><td>${esc(Selection.productType(r))}<div class="sub">${esc(r.model)}</div></td>
   <td>${esc(r.supplier)}</td><td>${esc(r.available ?? '') || '—'}</td><td>${price(r.rsp)}<div class="sub">${price(r.cost)}</div></td>
-  <td>${esc(r.shipper || '—')}</td><td><span class="tag ${r.status === '已下架' ? 'off' : ''}">${esc(r.status)}</span></td><td>${displayTime(r.created)}</td><td>${displayTime(r.updated)}</td>
+  <td>${esc(r.shipper || '—')}</td><td><span class="tag ${r.status === '无效' ? 'off' : ''}">${esc(r.status)}</span></td><td>${displayTime(r.created)}</td><td>${displayTime(r.updated)}</td>
   <td><button class="action" data-act="view" data-id="${esc(r.id)}">查看</button>${ownsGift(r)
-    ? `<button class="action" data-act="edit" data-id="${esc(r.id)}">编辑</button><button class="action" data-act="toggle" data-id="${esc(r.id)}">${r.status === '已上架' ? '下架' : '上架'}</button>`
+    ? `<button class="action" data-act="edit" data-id="${esc(r.id)}">编辑</button><button class="action" data-act="toggle" data-id="${esc(r.id)}">设为${nextGiftStatus(r)}</button>`
     : ''}</td></tr>`,
       )
       .join('') ||
@@ -199,7 +200,7 @@ function openEditor(id, view = false) {
   const r = gift || { supplier: activeSupplier };
   BrandUpload.prepareEditor(r, view);
   BrandUpload.initPictures(r, view);
-  $('#save').textContent = id ? '保存修改' : '保存并上架';
+  $('#save').textContent = id ? '保存修改' : '保存并设为有效';
   $('#error').textContent = '';
   $('#modalTitle').textContent = view ? '赠品详情' : id ? '编辑赠品' : '上传赠品';
   $('#save').hidden = view;
@@ -267,10 +268,8 @@ $('#rows').onclick = (e) => {
     GiftGallery.open(Selection.images(r), 0, r.name);
     return;
   }
-  if (b.dataset.act === 'toggle') {
-    if (r.status !== '已上架' && missingImage(r)) return notify('请先补充产品图再上架');
-    showStatusConfirm(r);
-  } else openEditor(r.id, b.dataset.act === 'view');
+  if (b.dataset.act === 'toggle') return showStatusConfirm(r);
+  openEditor(r.id, b.dataset.act === 'view');
 };
 $('#editor').addEventListener('input', () => {
   $('#error').textContent = '';
@@ -305,7 +304,7 @@ $('#editor').onsubmit = async (e) => {
     page = 1;
   }
   query();
-  notify(current ? '赠品资料已保存' : '赠品已保存并上架');
+  notify(current ? '赠品资料已保存' : '赠品已保存并设为有效');
 };
 $('#export').onclick = async () => {
   query();
@@ -366,7 +365,7 @@ function switchAccount(brand) {
   else url.searchParams.delete('account');
   reviewLink.href = url.href;
   $('#accountHint').textContent = brand
-    ? '维护本品牌的赠品资料，每款可上传 1–3 张图片。上架后业务即可选用。'
+    ? '维护本品牌的赠品资料，每款可上传 1–3 张图片。只有有效赠品可供业务选用。'
     : '总管理账号可查看和导出所有品牌方的赠品。切换至具体品牌方后可维护赠品资料。';
   page = 1;
   query();
@@ -377,16 +376,17 @@ switchAccount('');
 let pendingStatus = null;
 function showStatusConfirm(r) {
   if (!ownsGift(r)) return;
-  const action = r.status === '已上架' ? '下架' : '上架';
-  pendingStatus = { id: r.id, status: r.status, supplier: activeSupplier };
-  $('#statusTitle').textContent = '确认' + action + '赠品';
+  const next = nextGiftStatus(r);
+  pendingStatus = { id: r.id, status: r.status, supplier: activeSupplier, next };
+  $('#statusTitle').textContent = '确认将赠品设为' + next + '？';
   $('#statusGift').textContent = r.name + (r.shipperCode ? '（' + r.shipperCode + '）' : '');
-  $('#statusDescription').textContent =
-    action === '下架'
-      ? '下架后，该赠品将不再出现在新的活动选品中。是否确认下架？'
-      : '上架后，该赠品可用于新的活动选品。是否确认上架？';
-  $('#statusConfirm').textContent = '确认' + action;
-  $('#statusConfirm').style.background = action === '下架' ? 'var(--red)' : 'var(--brand)';
+  $('#statusDescription').textContent = next === '无效'
+    ? '设为无效后，业务将无法从赠品库选用这款赠品。'
+    : '设为有效后，业务即可从赠品库选用这款赠品。';
+  if (next === '有效' && missingImage(r))
+    $('#statusDescription').textContent += '当前缺少产品图，请在活动提交确认前补充。';
+  $('#statusConfirm').textContent = '设为' + next;
+  $('#statusConfirm').style.background = next === '无效' ? 'var(--red)' : 'var(--brand)';
   $('#statusDialog').showModal();
 }
 $('#statusClose').onclick = $('#statusCancel').onclick = () => $('#statusDialog').close();
@@ -399,10 +399,10 @@ $('#statusConfirm').onclick = async () => {
     notify('赠品状态或账号已变化，请重新操作');
     return;
   }
-  const status = r.status === '已上架' ? '已下架' : '已上架';
+  const status = p.next;
   const saved = await saveGifts([{ status }], { id: r.id, statusOnly: true, button: $('#statusConfirm') });
   $('#statusDialog').close();
   if (!saved) return;
   query();
-  notify(status === '已上架' ? '赠品已上架' : '赠品已下架');
+  notify('赠品已设为' + status);
 };
